@@ -31,6 +31,7 @@ export class CalendarioController {
   @Get()
   listarEventos(
     @Headers('authorization') authorization?: string,
+    @Headers('cookie') cookie?: string,
     @Query('token') tokenQuery?: string,
     @Query('tipo') tipo?: string,
     @Query('grupoId') grupoId?: string,
@@ -40,12 +41,16 @@ export class CalendarioController {
     const authEfectivo = tokenQuery
       ? `Bearer ${tokenQuery}`
       : authorization;
-    return this.gruposService.obtenerEventosCalendario(authEfectivo, {
-      tipo,
-      grupoId,
-      fechaInicio,
-      fechaFin,
-    });
+    return this.gruposService.obtenerEventosCalendario(
+      authEfectivo,
+      {
+        tipo,
+        grupoId,
+        fechaInicio,
+        fechaFin,
+      },
+      cookie,
+    );
   }
 
   /**
@@ -54,6 +59,7 @@ export class CalendarioController {
   @Get('contexto')
   obtenerCalendarioConContexto(
     @Headers('authorization') authorization?: string,
+    @Headers('cookie') cookie?: string,
     @Query('token') tokenQuery?: string,
     @Query('tipo') tipo?: string,
     @Query('grupoId') grupoId?: string,
@@ -61,10 +67,14 @@ export class CalendarioController {
     const authEfectivo = tokenQuery
       ? `Bearer ${tokenQuery}`
       : authorization;
-    return this.gruposService.obtenerCalendarioConContexto(authEfectivo, {
-      tipo,
-      grupoId,
-    });
+    return this.gruposService.obtenerCalendarioConContexto(
+      authEfectivo,
+      {
+        tipo,
+        grupoId,
+      },
+      cookie,
+    );
   }
 
   /**
@@ -74,12 +84,13 @@ export class CalendarioController {
   crearEventoGlobal(
     @Body() dto: CrearEventoGlobalDto,
     @Headers('authorization') authorization?: string,
+    @Headers('cookie') cookie?: string,
     @Query('token') tokenQuery?: string,
   ) {
     const authEfectivo = tokenQuery
       ? `Bearer ${tokenQuery}`
       : authorization;
-    return this.gruposService.crearEventoGlobal(dto, authEfectivo);
+    return this.gruposService.crearEventoGlobal(dto, authEfectivo, cookie);
   }
 
   /**
@@ -90,6 +101,7 @@ export class CalendarioController {
     @Param('eventoId') eventoId: string,
     @Body() dto: ActualizarEventoGlobalDto,
     @Headers('authorization') authorization?: string,
+    @Headers('cookie') cookie?: string,
     @Query('token') tokenQuery?: string,
   ) {
     const authEfectivo = tokenQuery
@@ -99,6 +111,7 @@ export class CalendarioController {
       eventoId,
       dto,
       authEfectivo,
+      cookie,
     );
   }
 
@@ -109,11 +122,16 @@ export class CalendarioController {
   anularEventoGlobal(
     @Param('eventoId') eventoId: string,
     @Headers('authorization') authorization?: string,
+    @Headers('cookie') cookie?: string,
     @Query('token') tokenQuery?: string,
   ) {
     const authEfectivo = tokenQuery
       ? `Bearer ${tokenQuery}`
       : authorization;
-    return this.gruposService.anularEventoGlobal(eventoId, authEfectivo);
+    return this.gruposService.anularEventoGlobal(
+      eventoId,
+      authEfectivo,
+      cookie,
+    );
   }
 }

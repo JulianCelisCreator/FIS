@@ -30,14 +30,23 @@ export class GruposController {
 
   /** API-M3-01: Listar grupos configurados con su aforo máximo, ocupados y alerta90 */
   @Get()
-  findAll(@Headers('authorization') authorization?: string) {
-    return this.gruposService.findAll(authorization);
+  findAll(
+    @Headers('authorization') authorization?: string,
+    @Headers('cookie') cookie?: string,
+  ) {
+    return this.gruposService.findAll(authorization, cookie);
   }
 
-  /** Catálogos de dependencias temporales DEP-M2-01, DEP-M2-02 y DEP-G4-01 */
+  /** Catálogos de dependencias DEP-M2-01, DEP-M2-02 y DEP-G4-01 */
   @Get('catalogos')
-  obtenerCatalogos(@Headers('authorization') authorization?: string) {
-    return this.gruposService.obtenerCatalogosConfiguracion(authorization);
+  obtenerCatalogos(
+    @Headers('authorization') authorization?: string,
+    @Headers('cookie') cookie?: string,
+  ) {
+    return this.gruposService.obtenerCatalogosConfiguracion(
+      authorization,
+      cookie,
+    );
   }
 
   /** HU-3.4: Lista los perfiles de estudiantes y acudientes para selección/cambio de grupo */
