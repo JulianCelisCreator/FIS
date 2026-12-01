@@ -350,3 +350,19 @@ EXTERNAL_M6_URL=http://localhost:3000/api/v1
 # Token JWT de servicio interno para comunicación entre módulos (Bearer)
 INTERNAL_SERVICE_JWT=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.m3-service-token
 ```
+
+
+---
+
+## 6. Estado Actual de Integración Real en el Monorepo (`develop`)
+
+| Módulo | Dependencias | Estado Actual | Implementación Real en `code/backend/src/external-dependencies/adapters/` |
+| :--- | :--- | :--- | :--- |
+| **M1 — Usuarios y Acceso** | `DEP-M1-01` a `DEP-M1-05` | **Integrado con BD real + fallback** | `m1-usuarios.db.adapter.ts` (`sesion`, `usuario`, `usuario_rol`, `rol`, `v_perfil_patinador`, `acudiente_patinador`, `autorizacion_acudiente`, `poliza`, `notificacion` + `CorreoService`) |
+| **M2 — Gestión Deportiva** | `DEP-M2-01` a `DEP-M2-03` | **Integrado con BD real + fallback** | `m2-deportivo.db.adapter.ts` (`NivelesRepository`, `nivel`, `categoria`, `patinador`, `patinador_nivel`, `patinador_categoria`) |
+| **M6 — Personal** | `DEP-M6-01` | **Integrado con BD real + fallback** | `m6-personal.db.adapter.ts` (`personal`, `grupo_profesor` con `desasignado_en IS NULL`, `grupo`, `horario` con `vigente_hasta IS NULL`) |
+| **M4 — Competencias** | `DEP-M4-01` | Listo en BD (`competencia`, `prueba`, `prueba_categoria`) | Pendiente de conectar en `m4-competencias.db.adapter.ts` |
+| **M5 / Grupo 4 — Planes y Cartera** | `DEP-G4-02` | Listo en BD (`plan`, `asignacion_plan`, `v_estado_cartera`) | Pendiente de conectar en `g4-sedes-cartera.db.adapter.ts` |
+| **Sedes / Pistas (Aforo Físico)** | `DEP-G4-01` | Tabla `sede` en `db/schema.sql` pertenece a M3 y no tiene columnas `pista` ni `aforo_maximo_fisico` | Requiere confirmar si se agregan a `sede` en una migración SQL de M3 o si otro grupo las provee |
+
+> **Conmutación en desarrollo:** Por defecto los adaptadores reales de **M1, M2 y M6** están activos y consultan PostgreSQL (`BaseDatosService`), haciendo respaldo automático a los arreglos semilla solo si la base de datos no está disponible o si se configura `USE_MOCK_DEPENDENCIES=true`.
