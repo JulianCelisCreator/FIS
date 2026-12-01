@@ -114,11 +114,18 @@ export function Aplicacion() {
     tieneRol('ACUDIENTE') || tieneRol('PATINADOR')
       ? [{ pagina: 'mis-pagos', texto: tieneRol('ACUDIENTE') ? 'Pagos de mis patinadores' : 'Mis pagos' }]
       : []
-  const pagos = [...PANTALLAS.filter((pantalla) => tienePermiso(pantalla.permiso)), ...misPagos]
+  const competencias = PANTALLAS.filter(
+    (pantalla) => pantalla.pagina === 'm4' && tienePermiso(pantalla.permiso),
+  )
+  const pagos = [
+    ...PANTALLAS.filter((pantalla) => pantalla.pagina !== 'm4' && tienePermiso(pantalla.permiso)),
+    ...misPagos,
+  ]
   const subpantallas = tieneRol('ADMINISTRADOR') ? Object.keys(SUBPANTALLAS_ADMINISTRADOR) : []
   const permitidas = [
     ...usuarios,
     ...gruposHorarios,
+    ...competencias,
     ...pagos,
     ...subpantallas.map((p) => ({ pagina: p, texto: p })),
   ]
@@ -126,9 +133,8 @@ export function Aplicacion() {
   const navegacion = [
     { grupo: 'Usuarios', enlaces: usuarios },
     { grupo: 'Grupos y horarios', enlaces: gruposHorarios },
+    { grupo: 'Competencias y resultados', enlaces: competencias },
     { grupo: 'Planes y pagos', enlaces: pagos },
-    { grupo: 'Competencias y resultados', enlaces: permitidas.filter((p) => p.pagina === 'm4') },
-    { grupo: 'Planes y pagos', enlaces: permitidas.filter((p) => p.pagina !== 'm4') },
   ]
 
   let contenido
