@@ -55,6 +55,7 @@ import {
   type ResultadoCambioGrupoM3,
   type RolDocenteGrupo,
 } from './entities/grupo.entity.js';
+import { GruposRepository } from './repositories/grupos.repository.js';
 
 const DIAS_VALIDOS: DiaSemana[] = [
   'Lunes',
@@ -90,6 +91,7 @@ export class GruposService {
   private contadorHorarios = 10;
   private inscripcionesEstudiantes: InscripcionEstudianteGrupoM3[] = [];
   private eventosGlobalesClub: EventoCalendarioM3[] = [];
+  private bdSincronizada = false;
 
   constructor(
     @Optional()
@@ -107,6 +109,8 @@ export class GruposService {
     @Optional()
     @Inject(PUERTO_M4_COMPETENCIAS)
     puertoM4?: IPuertoM4Competencias,
+    @Optional()
+    private readonly repo?: GruposRepository,
   ) {
     this.puertoM1 = puertoM1 ?? new M1UsuariosMockAdapter();
     this.puertoM2 = puertoM2 ?? new M2DeportivoMockAdapter();
@@ -690,6 +694,27 @@ export class GruposService {
     };
   }
 
+  private async sincronizarDesdeBdSiAplica(): Promise<void> {
+    if (this.bdSincronizada || !this.repo?.disponible) return;
+    this.bdSincronizada = true;
+
+    const [gruposBd, inscripcionesBd, eventosBd] = await Promise.all([
+      this.repo.cargarGruposCompletos(),
+      this.repo.cargarInscripciones(),
+      this.repo.cargarEventosGlobales(),
+    ]);
+
+    if (gruposBd && gruposBd.length > 0) {
+      this.grupos = gruposBd;
+    }
+    if (inscripcionesBd && inscripcionesBd.length > 0) {
+      this.inscripcionesEstudiantes = inscripcionesBd;
+    }
+    if (eventosBd && eventosBd.length > 0) {
+      this.eventosGlobalesClub = eventosBd;
+    }
+  }
+
   /**
    * API-M3-01: GET /api/v1/grupos
    */
@@ -697,6 +722,7 @@ export class GruposService {
     authorizationHeader?: string,
     cookieHeader?: string,
   ): Promise<Grupo[]> {
+    await this.sincronizarDesdeBdSiAplica();
     await this.puertoM1.validarSesion(authorizationHeader, cookieHeader);
     return this.grupos.map((g) => this.sincronizarMetricas(g));
   }
@@ -710,6 +736,7 @@ export class GruposService {
   }
 
   async create(createGrupoDto: CreateGrupoDto): Promise<Grupo> {
+    await this.sincronizarDesdeBdSiAplica();
     const nombre = createGrupoDto.nombre?.trim();
     if (!nombre) {
       throw new BadRequestException('El nombre del grupo es obligatorio');
@@ -790,9 +817,18 @@ export class GruposService {
       );
     }
 
+    const idPersistido = await this.repo?.crearGrupo({
+      nombre,
+      sedeId: sede.sedeId,
+      nivelId: nivel.nivelId,
+      categoriaId: categoria.categoriaId,
+      frecuenciaSemanal: dias.length,
+      cupoMaximo: aforoMax,
+    });
+
     const consecutivo = String(this.grupos.length + 1).padStart(2, '0');
     const nuevoGrupo = this.construirGrupo({
-      grupoId: `GRP-${consecutivo}`,
+      grupoId: idPersistido ?? `GRP-${consecutivo}`,
       nombre,
       nivelId: nivel.nivelId,
       nivelNombre: nivel.nombre,
@@ -817,6 +853,7 @@ export class GruposService {
   }
 
   async actualizar(id: string, dto: UpdateGrupoDto): Promise<Grupo> {
+    await this.sincronizarDesdeBdSiAplica();
     const grupo = this.findOne(id);
 
     if (dto.nombre !== undefined) {
@@ -895,12 +932,23 @@ export class GruposService {
     grupo.aforoMax = nuevoAforoMax;
     grupo.ocupados = nuevosOcupados;
 
+    await this.repo?.actualizarGrupo(grupo.grupoId, {
+      nombre: grupo.nombre,
+      sedeId: grupo.sedeId,
+      nivelId: grupo.nivelId,
+      categoriaId: grupo.categoriaId,
+      frecuenciaSemanal: grupo.dias.length,
+      cupoMaximo: grupo.aforoMax,
+    });
+
     return this.sincronizarMetricas(grupo);
   }
 
-  cambiarEstado(id: string, activo: boolean): Grupo {
+  async cambiarEstado(id: string, activo: boolean): Promise<Grupo> {
+    await this.sincronizarDesdeBdSiAplica();
     const grupo = this.findOne(id);
     grupo.activo = activo;
+    await this.repo?.cambiarEstadoGrupo(grupo.grupoId, activo);
     return this.sincronizarMetricas(grupo);
   }
 
@@ -1029,6 +1077,7 @@ export class GruposService {
   async listarProfesoresConDisponibilidad(
     grupoId?: string,
   ): Promise<EvaluacionDisponibilidadProfesorM3[]> {
+    await this.sincronizarDesdeBdSiAplica();
     const grupoObjetivo = grupoId
       ? this.grupos.find((g) => g.grupoId === grupoId || g.id === grupoId)
       : undefined;
@@ -1136,6 +1185,7 @@ export class GruposService {
       });
     }
 
+    await this.repo?.asignarProfesor(grupo.grupoId, dto.profesorId, rolDocente);
     return this.sincronizarMetricas(grupo);
   }
 
@@ -1143,6 +1193,7 @@ export class GruposService {
     grupoId: string,
     dto: AsignarProfesoresMultipleDto,
   ): Promise<Grupo> {
+    await this.sincronizarDesdeBdSiAplica();
     const grupo = this.findOne(grupoId);
     if (!dto.profesoresIds || dto.profesoresIds.length === 0) {
       throw new BadRequestException(
@@ -1179,20 +1230,30 @@ export class GruposService {
         const tieneTitular = grupo.profesoresAsignados.some(
           (p) => p.rolDocente === 'TITULAR',
         );
+        const rolAsignado =
+          dto.rolDocente ?? (tieneTitular ? 'ASISTENTE' : 'TITULAR');
         grupo.profesoresAsignados.push({
           profesorId: profM1.profesorId,
           nombreCompleto: profM1.nombreCompleto,
-          rolDocente:
-            dto.rolDocente ?? (tieneTitular ? 'ASISTENTE' : 'TITULAR'),
+          rolDocente: rolAsignado,
           fechaAsignacion: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
         });
+        await this.repo?.asignarProfesor(
+          grupo.grupoId,
+          profM1.profesorId,
+          rolAsignado,
+        );
       }
     }
 
     return this.sincronizarMetricas(grupo);
   }
 
-  desasignarProfesor(grupoId: string, profesorId: string): Grupo {
+  async desasignarProfesor(
+    grupoId: string,
+    profesorId: string,
+  ): Promise<Grupo> {
+    await this.sincronizarDesdeBdSiAplica();
     const grupo = this.findOne(grupoId);
     const existia = grupo.profesoresAsignados.some(
       (p) => p.profesorId === profesorId,
@@ -1214,6 +1275,7 @@ export class GruposService {
       grupo.profesoresAsignados[0].rolDocente = 'TITULAR';
     }
 
+    await this.repo?.desasignarProfesor(grupo.grupoId, profesorId);
     return this.sincronizarMetricas(grupo);
   }
 
@@ -1430,8 +1492,16 @@ export class GruposService {
       aforoMaximoFisicoPista: sede.aforoMaximoFisico,
     });
 
+    const idHorarioBd = await this.repo?.crearHorario({
+      grupoId: grupo.grupoId,
+      dia,
+      horaInicio: dto.horaInicio,
+      horaFin: dto.horaFin,
+    });
+
     this.contadorHorarios += 1;
-    const horarioId = `HOR-${String(this.contadorHorarios).padStart(2, '0')}`;
+    const horarioId =
+      idHorarioBd ?? `HOR-${String(this.contadorHorarios).padStart(2, '0')}`;
     const nuevoHorario: Horario = {
       id: horarioId,
       horarioId,
@@ -1534,6 +1604,16 @@ export class GruposService {
     horarioActual.pista = nuevaPista;
     horarioActual.estado = 'REPROGRAMADO';
 
+    await this.repo?.actualizarHorario(
+      horarioActual.horarioId ?? horarioActual.id,
+      {
+        grupoId: grupoDestino.grupoId,
+        dia: nuevoDia,
+        horaInicio: nuevaHoraInicio,
+        horaFin: nuevaHoraFin,
+      },
+    );
+
     const notificacion = await this.puertoM1.enviarNotificacion({
       destinatariosIds: this.obtenerDestinatariosNotificacionGrupo(grupoDestino),
       asunto: `Reprogramación de entrenamiento · ${grupoDestino.nombre}`,
@@ -1576,6 +1656,8 @@ export class GruposService {
 
     horario.estado = 'CANCELADO';
     horario.motivoCancelacion = motivo;
+
+    await this.repo?.cancelarHorario(horario.horarioId ?? horario.id);
 
     const notificacion = await this.puertoM1.enviarNotificacion({
       destinatariosIds: this.obtenerDestinatariosNotificacionGrupo(grupo),
@@ -1639,6 +1721,7 @@ export class GruposService {
     actorRol: 'ESTUDIANTE' | 'ACUDIENTE' = 'ACUDIENTE',
     acudienteId?: string,
   ): Promise<ContextoAutogestionGrupoM3> {
+    await this.sincronizarDesdeBdSiAplica();
     const [perfilDeportivo, validacionMenor, poliza, planCartera] =
       await Promise.all([
         this.puertoM2.obtenerPerfilDeportivo(estudianteId),
@@ -1783,6 +1866,12 @@ export class GruposService {
     grupoDestino.ocupados += 1;
     const grupoNuevoActualizado = this.sincronizarMetricas(grupoDestino);
 
+    await this.repo?.cambiarGrupoPatinadorAtomico({
+      patinadorId: dto.estudianteId,
+      grupoDestinoId: grupoNuevoActualizado.grupoId,
+      solicitadoPor: dto.acudienteId ?? dto.estudianteId,
+    });
+
     const nuevaInscripcion: InscripcionEstudianteGrupoM3 = {
       estudianteId: dto.estudianteId,
       nombreEstudiante: contexto.perfilDeportivo.nombreCompleto,
@@ -1873,6 +1962,7 @@ export class GruposService {
     },
     cookieHeader?: string,
   ): Promise<EventoCalendarioM3[]> {
+    await this.sincronizarDesdeBdSiAplica();
     const { sesion, gruposPermitidosIds } =
       await this.resolverGruposVisiblesParaSesion(
         authorizationHeader,
@@ -2022,12 +2112,22 @@ export class GruposService {
       );
     }
 
+    const idEventoBd = await this.repo?.crearEventoGlobal({
+      titulo,
+      descripcion:
+        dto.descripcion?.trim() ||
+        'Evento institucional global programado por la administración del club.',
+      inicio: dto.inicio,
+      fin: dto.fin,
+      sedeId: dto.sedeId,
+    });
+
     const consecutivo = String(this.eventosGlobalesClub.length + 1).padStart(
       2,
       '0',
     );
     const nuevoEvento: EventoCalendarioM3 = {
-      eventoId: `EVT-INST-${consecutivo}`,
+      eventoId: idEventoBd ?? `EVT-INST-${consecutivo}`,
       tipo: 'EVENTO_INSTITUCIONAL',
       titulo,
       inicio: dto.inicio,
@@ -2084,6 +2184,13 @@ export class GruposService {
     if (dto.ubicacion !== undefined) evento.ubicacion = dto.ubicacion.trim();
     if (dto.descripcion !== undefined)
       evento.descripcion = dto.descripcion.trim();
+
+    await this.repo?.actualizarEventoGlobal(evento.eventoId, {
+      titulo: evento.titulo,
+      descripcion: evento.descripcion,
+      inicio: evento.inicio,
+      fin: evento.fin,
+    });
 
     return evento;
   }

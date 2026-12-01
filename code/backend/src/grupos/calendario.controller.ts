@@ -7,12 +7,16 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { RequierePermiso } from '../common/auth/decoradores.js';
 import {
   ActualizarEventoGlobalDto,
   CrearEventoGlobalDto,
 } from './dto/create-horario.dto.js';
+import { PermisoM3 } from './enums/permiso-m3.enum.js';
 import { GruposService } from './grupos.service.js';
+import { M3AutorizacionGuard } from './guards/m3-autorizacion.guard.js';
 
 /**
  * Controlador de Calendario General e Integrado de la Escuela (HU-3.5).
@@ -20,6 +24,7 @@ import { GruposService } from './grupos.service.js';
  * [{ eventoId, tipo, titulo, inicio, fin, ubicacion }] filtrado por rol y grupo (DEP-M1-01).
  */
 @Controller(['api/v1/calendario', 'v1/calendario', 'calendario'])
+@UseGuards(M3AutorizacionGuard)
 export class CalendarioController {
   constructor(private readonly gruposService: GruposService) {}
 
@@ -81,6 +86,7 @@ export class CalendarioController {
    * HU-3.5: Crear un evento global del club (restringido exclusivamente al rol ADMIN).
    */
   @Post('eventos-globales')
+  @RequierePermiso(PermisoM3.HORARIO_GESTIONAR)
   crearEventoGlobal(
     @Body() dto: CrearEventoGlobalDto,
     @Headers('authorization') authorization?: string,
@@ -97,6 +103,7 @@ export class CalendarioController {
    * HU-3.5: Editar un evento global del club (restringido exclusivamente al rol ADMIN).
    */
   @Patch('eventos-globales/:eventoId')
+  @RequierePermiso(PermisoM3.HORARIO_GESTIONAR)
   actualizarEventoGlobal(
     @Param('eventoId') eventoId: string,
     @Body() dto: ActualizarEventoGlobalDto,
@@ -119,6 +126,7 @@ export class CalendarioController {
    * HU-3.5: Anular un evento global del club (restringido exclusivamente al rol ADMIN).
    */
   @Patch('eventos-globales/:eventoId/anular')
+  @RequierePermiso(PermisoM3.HORARIO_GESTIONAR)
   anularEventoGlobal(
     @Param('eventoId') eventoId: string,
     @Headers('authorization') authorization?: string,

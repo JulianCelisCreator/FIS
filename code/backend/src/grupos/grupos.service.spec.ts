@@ -228,11 +228,11 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('HU-3.2: debe permitir quitar un profesor de un grupo y actualizar inmediatamente su perfil en API-M3-02', () => {
+  it('HU-3.2: debe permitir quitar un profesor de un grupo y actualizar inmediatamente su perfil en API-M3-02', async () => {
     const antes = service.obtenerGruposPorProfesor('PROF-05');
     expect(antes.some((g) => g.grupoId === 'GRP-02')).toBe(true);
 
-    service.desasignarProfesor('GRP-02', 'PROF-05');
+    await service.desasignarProfesor('GRP-02', 'PROF-05');
 
     const despues = service.obtenerGruposPorProfesor('PROF-05');
     expect(despues.some((g) => g.grupoId === 'GRP-02')).toBe(false);
