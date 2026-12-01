@@ -3,14 +3,18 @@ import { COOKIE_SESION, hashTokenSesion } from '../../common/auth/token-sesion.j
 import type { CorreoService } from '../../common/correo/correo.service.js';
 import type { BaseDatosService } from '../../common/database/base-datos.service.js';
 import type { NivelesRepository } from '../../modules/m2-gestion-deportiva/repositories/niveles.repository.js';
+import { G4SedesCarteraDbAdapter } from './g4-sedes-cartera.db.adapter.js';
+import { G4SedesCarteraMockAdapter } from './g4-sedes-cartera.mock.adapter.js';
 import { M1UsuariosDbAdapter } from './m1-usuarios.db.adapter.js';
 import { M1UsuariosMockAdapter } from './m1-usuarios.mock.adapter.js';
 import { M2DeportivoDbAdapter } from './m2-deportivo.db.adapter.js';
 import { M2DeportivoMockAdapter } from './m2-deportivo.mock.adapter.js';
+import { M4CompetenciasDbAdapter } from './m4-competencias.db.adapter.js';
+import { M4CompetenciasMockAdapter } from './m4-competencias.mock.adapter.js';
 import { M6PersonalDbAdapter } from './m6-personal.db.adapter.js';
 import { M6PersonalMockAdapter } from './m6-personal.mock.adapter.js';
 
-describe('Adaptadores reales de dependencias M1, M2 y M6 (PostgreSQL + fallback)', () => {
+describe('Adaptadores reales de las 12 dependencias (M1, M2, M4, M5/G4 y M6)', () => {
   describe('M1UsuariosDbAdapter (DEP-M1-01 a DEP-M1-05)', () => {
     it('DEP-M1-01: valida sesión real mediante cookie httpOnly velora_sesion y hash SHA-256 en tabla sesion', async () => {
       const tokenReal = 'token-real-m1-demo-123';
@@ -291,6 +295,121 @@ describe('Adaptadores reales de dependencias M1, M2 y M6 (PostgreSQL + fallback)
 
       const disponibilidad = await adapter.obtenerDisponibilidadDocente('22');
       expect(disponibilidad?.estadoContrato).toBe('FINALIZADO');
+    });
+  });
+
+  describe('M4CompetenciasDbAdapter (DEP-M4-01)', () => {
+    it('lista competencias publicadas reales con sus categorías y fechas ISO 8601', async () => {
+      const consultar = vi.fn().mockResolvedValue([
+        {
+          id: 30,
+          nombre: 'Copa Nacional de Velocidad',
+          fechaHora: new Date('2026-10-18T13:00:00.000Z'),
+          lugar: 'Patinódromo El Salitre',
+          tipo: 'FEDERADA',
+          categorias: ['Juvenil', 'Prejuvenil'],
+        },
+      ]);
+
+      const adapter = new M4CompetenciasDbAdapter(
+        { consultar } as unknown as BaseDatosService,
+        new M4CompetenciasMockAdapter(),
+      );
+
+      const competencias = await adapter.listarCompetenciasPublicadas();
+      expect(consultar).toHaveBeenCalledWith(
+        expect.stringContaining("WHERE c.estado = 'PUBLICADA'"),
+        [null, null],
+      );
+      expect(competencias).toEqual([
+        {
+          competenciaId: '30',
+          titulo: 'Copa Nacional de Velocidad',
+          fechaInicio: '2026-10-18T13:00:00Z',
+          fechaFin: '2026-10-18T17:00:00Z',
+          sedeId: 'Patinódromo El Salitre',
+          categorias: ['Juvenil', 'Prejuvenil'],
+          tipoEvento: 'COMPETENCIA',
+        },
+      ]);
+    });
+  });
+
+  describe('G4SedesCarteraDbAdapter (DEP-G4-01 y DEP-G4-02)', () => {
+    it('DEP-G4-01: consulta sedes activas con pista y aforo_maximo_fisico y soporta BD previa a migración', async () => {
+      const consultar = vi
+        .fn()
+        .mockRejectedValueOnce(
+          Object.assign(new Error('column "pista" does not exist'), {
+            code: '42703',
+          }),
+        )
+        .mockResolvedValueOnce([{ id: 1, nombre: 'Sede Norte' }]);
+
+      const adapter = new G4SedesCarteraDbAdapter(
+        { consultar } as unknown as BaseDatosService,
+        new G4SedesCarteraMockAdapter(),
+      );
+
+      const sedes = await adapter.listarSedesYPistas();
+      expect(sedes).toEqual([
+        {
+          sedeId: '1',
+          nombreSede: 'Sede Norte',
+          pista: 'Pista principal · Sede Norte',
+          aforoMaximoFisico: 25,
+        },
+      ]);
+    });
+
+    it('DEP-G4-02: consulta v_estado_cartera, asignacion_plan y plan de M5 bloqueando solo cuando está VENCIDO o sin plan activo', async () => {
+      const consultar = vi
+        .fn()
+        .mockResolvedValueOnce([
+          {
+            patinadorId: 108,
+            estadoCartera: 'AL_DIA',
+            planId: 2,
+            nombrePlan: 'Formación 3 días',
+            planEstado: 'ACTIVO',
+            diasPorSemana: 3,
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            patinadorId: 109,
+            estadoCartera: 'VENCIDO',
+            planId: 2,
+            nombrePlan: 'Formación 3 días',
+            planEstado: 'ACTIVO',
+            diasPorSemana: 3,
+          },
+        ]);
+
+      const adapter = new G4SedesCarteraDbAdapter(
+        { consultar } as unknown as BaseDatosService,
+        new G4SedesCarteraMockAdapter(),
+      );
+
+      const alDia = await adapter.obtenerEstadoPlanYCartera('108');
+      expect(alDia).toEqual({
+        estudianteId: '108',
+        nombrePlan: 'Formación 3 días',
+        planActivo: true,
+        alDiaEnPagos: true,
+        estadoCartera: 'AL_DIA',
+        limiteClasesSemanales: 3,
+      });
+
+      const vencido = await adapter.obtenerEstadoPlanYCartera('109');
+      expect(vencido).toEqual({
+        estudianteId: '109',
+        nombrePlan: 'Formación 3 días',
+        planActivo: true,
+        alDiaEnPagos: false,
+        estadoCartera: 'VENCIDO',
+        limiteClasesSemanales: 3,
+      });
     });
   });
 });

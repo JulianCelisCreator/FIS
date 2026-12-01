@@ -382,14 +382,16 @@ COMMENT ON TABLE poliza IS
 -- =============================================================================
 
 CREATE TABLE sede (
-  id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  nombre         TEXT NOT NULL UNIQUE,
-  direccion      TEXT NOT NULL,
-  ciudad         TEXT NOT NULL DEFAULT 'Bogotá',
-  telefono       TEXT,
-  activa         BOOLEAN NOT NULL DEFAULT true,
-  creado_en      TIMESTAMPTZ NOT NULL DEFAULT now(),
-  actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+  id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  nombre              TEXT NOT NULL UNIQUE,
+  pista               TEXT NOT NULL DEFAULT 'Pista principal',
+  aforo_maximo_fisico SMALLINT NOT NULL DEFAULT 25 CHECK (aforo_maximo_fisico > 0),
+  direccion           TEXT NOT NULL,
+  ciudad              TEXT NOT NULL DEFAULT 'Bogotá',
+  telefono            TEXT,
+  activa              BOOLEAN NOT NULL DEFAULT true,
+  creado_en           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actualizado_en      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 COMMENT ON TABLE sede IS '[M3] Sedes del club (M3-01).';
 

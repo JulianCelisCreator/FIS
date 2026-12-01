@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import { NivelesRepository } from '../modules/m2-gestion-deportiva/repositories/niveles.repository.js';
+import { G4SedesCarteraDbAdapter } from './adapters/g4-sedes-cartera.db.adapter.js';
 import { G4SedesCarteraMockAdapter } from './adapters/g4-sedes-cartera.mock.adapter.js';
 import { M1UsuariosDbAdapter } from './adapters/m1-usuarios.db.adapter.js';
 import { M1UsuariosMockAdapter } from './adapters/m1-usuarios.mock.adapter.js';
 import { M2DeportivoDbAdapter } from './adapters/m2-deportivo.db.adapter.js';
 import { M2DeportivoMockAdapter } from './adapters/m2-deportivo.mock.adapter.js';
+import { M4CompetenciasDbAdapter } from './adapters/m4-competencias.db.adapter.js';
 import { M4CompetenciasMockAdapter } from './adapters/m4-competencias.mock.adapter.js';
 import { M6PersonalDbAdapter } from './adapters/m6-personal.db.adapter.js';
 import { M6PersonalMockAdapter } from './adapters/m6-personal.mock.adapter.js';
@@ -26,7 +28,9 @@ const forzarMocks = process.env.USE_MOCK_DEPENDENCIES === 'true';
     M2DeportivoMockAdapter,
     M2DeportivoDbAdapter,
     G4SedesCarteraMockAdapter,
+    G4SedesCarteraDbAdapter,
     M4CompetenciasMockAdapter,
+    M4CompetenciasDbAdapter,
     M6PersonalMockAdapter,
     M6PersonalDbAdapter,
     {
@@ -39,11 +43,15 @@ const forzarMocks = process.env.USE_MOCK_DEPENDENCIES === 'true';
     },
     {
       provide: PUERTO_G4_SEDES_CARTERA,
-      useExisting: G4SedesCarteraMockAdapter,
+      useExisting: forzarMocks
+        ? G4SedesCarteraMockAdapter
+        : G4SedesCarteraDbAdapter,
     },
     {
       provide: PUERTO_M4_COMPETENCIAS,
-      useExisting: M4CompetenciasMockAdapter,
+      useExisting: forzarMocks
+        ? M4CompetenciasMockAdapter
+        : M4CompetenciasDbAdapter,
     },
     {
       provide: PUERTO_M6_PERSONAL,
@@ -60,7 +68,9 @@ const forzarMocks = process.env.USE_MOCK_DEPENDENCIES === 'true';
     M1UsuariosMockAdapter,
     M2DeportivoDbAdapter,
     M2DeportivoMockAdapter,
+    G4SedesCarteraDbAdapter,
     G4SedesCarteraMockAdapter,
+    M4CompetenciasDbAdapter,
     M4CompetenciasMockAdapter,
     M6PersonalDbAdapter,
     M6PersonalMockAdapter,
