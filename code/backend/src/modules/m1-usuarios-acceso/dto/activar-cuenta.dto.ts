@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer';
 import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
 import { normalizarCorreo } from './crear-cuenta.dto.js';
+import { TokenVerificacionDto } from './verificacion.dto.js';
 
 /**
  * HU-M1-12 · Activación en el primer ingreso. Se vuelven a enviar el correo y
@@ -19,6 +20,13 @@ export class ActivarCuentaDto {
   @IsString({ message: 'Escribe tu contraseña temporal' })
   contrasenaTemporal: string;
 
+  @MaxLength(128, { message: 'La contraseña no puede superar 128 caracteres' })
+  @IsString({ message: 'Escribe la nueva contraseña' })
+  contrasenaNueva: string;
+}
+
+/** Activación con el enlace del correo: el token reemplaza al correo y la temporal. */
+export class ActivarConEnlaceDto extends TokenVerificacionDto {
   @MaxLength(128, { message: 'La contraseña no puede superar 128 caracteres' })
   @IsString({ message: 'Escribe la nueva contraseña' })
   contrasenaNueva: string;

@@ -89,7 +89,7 @@ export function VerificarCorreo({ token }: { token: string }) {
 }
 
 /** CA-03: «Enviar un nuevo enlace». */
-function PedirEnlaceNuevo({ conSesion }: { conSesion: boolean }) {
+export function PedirEnlaceNuevo({ conSesion }: { conSesion: boolean }) {
   const [correo, setCorreo] = useState('')
   const [error, setError] = useState<string | undefined>()
   const [enviando, setEnviando] = useState(false)

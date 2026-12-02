@@ -26,6 +26,21 @@ export function activarCuenta(datos: DatosIngreso, contrasenaNueva: string): Pro
   })
 }
 
+export interface EnlaceActivacion {
+  estado: 'POR_ACTIVAR' | 'POR_VERIFICAR' | 'YA_ACTIVA'
+  correo: string
+}
+
+/** HU-M1-12: qué se puede hacer con el enlace del correo (no lo gasta). */
+export function consultarEnlaceActivacion(token: string): Promise<EnlaceActivacion> {
+  return pedir<EnlaceActivacion>('/m1/acceso/activacion/enlace/validar', { metodo: 'POST', cuerpo: { token } })
+}
+
+/** HU-M1-12: activar con el enlace del correo, sin la contraseña temporal. */
+export function activarConEnlace(token: string, contrasenaNueva: string): Promise<Sesion> {
+  return pedir<Sesion>('/m1/acceso/activacion/enlace', { metodo: 'POST', cuerpo: { token, contrasenaNueva } })
+}
+
 /** HU-M1-08 CA-01: pedir el enlace. La respuesta es la misma exista o no la cuenta. */
 export function solicitarRecuperacion(correo: string): Promise<{ mensaje: string }> {
   return pedir<{ mensaje: string }>('/m1/acceso/recuperacion', { metodo: 'POST', cuerpo: { correo } })

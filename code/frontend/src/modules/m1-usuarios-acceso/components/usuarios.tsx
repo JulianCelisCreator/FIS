@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSesion } from '../../../shared/sesion/use-sesion.ts'
 import { NOMBRE_ROL, type Rol } from '../../../shared/sesion/sesion.types.ts'
 import { Alerta, Avatar, Campo, DialogoConfirmacion, Insignia, ListaDatos } from '../../../shared/ui/componentes.tsx'
 import { Icono } from '../../../shared/ui/icono.tsx'
-import { cambiarRol, desactivarCuenta, listarCuentas, reactivarCuenta, TAMANO_PAGINA } from '../services/cuentas.service.ts'
+import { cambiarRol, desactivarCuenta, listarCuentas, reactivarCuenta, reenviarActivacion, TAMANO_PAGINA } from '../services/cuentas.service.ts'
 import {
   ESTADO_INSIGNIA,
   ESTADOS_CUENTA,
@@ -82,6 +82,15 @@ export function Usuarios() {
       recargar({ tono: 'success', texto: `La cuenta de ${cuenta.nombre} ${textoEstado}.` })
     } catch (e) {
       setAviso({ tono: 'error', texto: e instanceof Error ? e.message : 'No se pudo reactivar la cuenta.' })
+    }
+  }
+
+  const reenviar = async (cuenta: CuentaListada) => {
+    setAviso(null)
+    try {
+      setAviso({ tono: 'success', texto: (await reenviarActivacion(cuenta.id)).mensaje })
+    } catch (e) {
+      setAviso({ tono: 'error', texto: e instanceof Error ? e.message : 'No se pudo reenviar el enlace.' })
     }
   }
 
@@ -226,6 +235,7 @@ export function Usuarios() {
                             alCambiarRol={() => setPorCambiarRol(cuenta)}
                             alDesactivar={() => setPorDesactivar(cuenta)}
                             alReactivar={() => void reactivar(cuenta)}
+                            alReenviar={() => void reenviar(cuenta)}
                           />
                         )}
                       </td>
@@ -431,14 +441,39 @@ function MenuCuenta({
   alCambiarRol,
   alDesactivar,
   alReactivar,
+  alReenviar,
 }: {
   cuenta: CuentaListada
   alCambiarRol: () => void
   alDesactivar: () => void
   alReactivar: () => void
+  alReenviar: () => void
 }) {
   const [abierto, setAbierto] = useState(false)
   const contenedor = useRef<HTMLSpanElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+
+  // La tabla recorta lo que se sale de ella: el menú va en la capa superior
+  // (popover), junto al botón y hacia arriba si abajo no cabe.
+  useLayoutEffect(() => {
+    const lista = menu.current
+    const boton = contenedor.current?.querySelector('button')
+    if (!abierto || !lista || !boton) return
+    lista.showPopover()
+    const r = boton.getBoundingClientRect()
+    const alto = lista.offsetHeight
+    const cabeAbajo = r.bottom + 4 + alto <= window.innerHeight
+    lista.style.top = `${cabeAbajo ? r.bottom + 4 : Math.max(4, r.top - 4 - alto)}px`
+    lista.style.left = `${Math.max(4, r.right - lista.offsetWidth)}px`
+    const cerrar = () => setAbierto(false)
+    window.addEventListener('scroll', cerrar, true)
+    window.addEventListener('resize', cerrar)
+    return () => {
+      window.removeEventListener('scroll', cerrar, true)
+      window.removeEventListener('resize', cerrar)
+      if (lista.matches(':popover-open')) lista.hidePopover()
+    }
+  }, [abierto])
 
   useEffect(() => {
     if (!abierto) return
@@ -455,6 +490,9 @@ function MenuCuenta({
   }, [abierto])
 
   const acciones = [
+    ...(cuenta.estado === 'POR_REGISTRAR'
+      ? [{ id: 'reenviar', texto: 'Reenviar enlace de activación', alElegir: alReenviar }]
+      : []),
     { id: 'rol', texto: 'Cambiar rol', alElegir: alCambiarRol },
     cuenta.estado === 'DESACTIVADA'
       ? { id: 'reactivar', texto: 'Reactivar', alElegir: alReactivar }
@@ -475,7 +513,14 @@ function MenuCuenta({
       >
         <Icono nombre="mas" />
       </button>
-      <div id={idMenu} className="vl-menu__list app-menu" role="menu" hidden={!abierto}>
+      <div
+        id={idMenu}
+        ref={menu}
+        className="vl-menu__list app-menu m1-usuarios__menu"
+        role="menu"
+        popover="manual"
+        hidden={!abierto}
+      >
         {acciones.map((accion) => (
           <button
             key={accion.id}

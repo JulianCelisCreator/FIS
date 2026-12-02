@@ -32,6 +32,11 @@ export function reactivarCuenta(usuarioId: number): Promise<CuentaListada> {
   return pedir<CuentaListada>(`/m1/cuentas/${usuarioId}/reactivar`, { metodo: 'POST' })
 }
 
+/** HU-M1-12: reenviar el enlace de activación a una cuenta «Por registrar». */
+export function reenviarActivacion(usuarioId: number): Promise<{ mensaje: string }> {
+  return pedir<{ mensaje: string }>(`/m1/cuentas/${usuarioId}/reenviar-activacion`, { metodo: 'POST' })
+}
+
 /** HU-M1-06: asignar o cambiar el rol de una cuenta; el nuevo reemplaza al anterior. */
 export function cambiarRol(usuarioId: number, rol: Rol): Promise<CuentaListada> {
   return pedir<CuentaListada>(`/m1/cuentas/${usuarioId}/rol`, { metodo: 'PATCH', cuerpo: { rol } })

@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { AuditoriaRepository } from '../../../common/auditoria/auditoria.repository.js';
 import { CorreoService } from '../../../common/correo/correo.service.js';
 import { BaseDatosService } from '../../../common/database/base-datos.service.js';
+import { enSegundoPlano } from '../../../common/utils/en-segundo-plano.js';
 import { SesionesRepository } from '../repositories/sesiones.repository.js';
 import { TokensRepository } from '../repositories/tokens.repository.js';
 import { UsuariosRepository } from '../repositories/usuarios.repository.js';
@@ -66,9 +67,11 @@ export class RecuperacionService {
       if (token) {
         const enlace = `${urlAplicacion()}/app/#/restablecer?token=${token}`;
         // Sin await: la respuesta no espera al proveedor de correo (CA-01, mismo tiempo exista o no).
-        void this.correo
-          .enviar(correoRecuperacion({ para: correo, nombre: usuario.nombre, enlace, minutos: MINUTOS_VIGENCIA }))
-          .catch((error: Error) => this.logger.error(error.message));
+        enSegundoPlano(
+          this.correo
+            .enviar(correoRecuperacion({ para: correo, nombre: usuario.nombre, enlace, minutos: MINUTOS_VIGENCIA }))
+            .catch((error: Error) => this.logger.error(error.message)),
+        );
       } else {
         this.logger.warn(`Límite de solicitudes de recuperación alcanzado para la cuenta ${usuario.id}`);
       }

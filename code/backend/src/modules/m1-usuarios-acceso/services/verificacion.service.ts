@@ -1,11 +1,24 @@
-import { BadRequestException, ConflictException, HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { AuditoriaRepository } from '../../../common/auditoria/auditoria.repository.js';
-import { CorreoService } from '../../../common/correo/correo.service.js';
+import type { UsuarioAutenticado } from '../../../common/auth/usuario-autenticado.js';
+import { type CorreoSaliente, CorreoService } from '../../../common/correo/correo.service.js';
 import { BaseDatosService } from '../../../common/database/base-datos.service.js';
+import { enSegundoPlano } from '../../../common/utils/en-segundo-plano.js';
 import { TokensRepository } from '../repositories/tokens.repository.js';
 import { type UsuarioParaVerificacion, UsuariosRepository } from '../repositories/usuarios.repository.js';
+import { correoActivacion } from '../utils/correo-activacion.js';
 import { correoVerificacion } from '../utils/correo-verificacion.js';
+import { exigirAdministrador } from '../validators/administrador.validator.js';
 import { hashToken, MAX_SOLICITUDES, urlAplicacion, VENTANA_SOLICITUDES_MS } from './recuperacion.service.js';
 
 /** Vigencia del enlace (decisión del equipo): 24 horas y un solo uso. */
@@ -16,9 +29,14 @@ export const MENSAJE_ENLACE_USADO = 'Este enlace ya se usó. Si tu correo aún n
 export const MENSAJE_ENLACE_VENCIDO = `Este enlace venció: dura ${HORAS_VIGENCIA} horas. Pide uno nuevo.`;
 export const MENSAJE_ENLACE_NO_VALIDO = 'Este enlace no es válido. Revisa que lo copiaste completo o pide uno nuevo.';
 export const MENSAJE_REENVIO_PUBLICO =
-  'Si el correo tiene una cuenta sin verificar, recibirás un enlace nuevo. Revisa también la carpeta de spam.';
+  'Si el correo tiene una cuenta por activar o sin verificar, recibirás un enlace nuevo. Revisa también la carpeta de spam.';
 export const MENSAJE_YA_VERIFICADO = 'Tu correo ya está verificado.';
 export const MENSAJE_DEMASIADOS = 'Ya pediste varios enlaces. Espera 15 minutos antes de pedir otro.';
+
+export const MENSAJE_CUENTA_NO_EXISTE = 'La cuenta no existe.';
+export const MENSAJE_SOLO_POR_REGISTRAR = 'Solo se reenvía el enlace a cuentas «Por registrar».';
+export const MENSAJE_LIMITE_REENVIO = 'Ya se enviaron varios enlaces a esta cuenta. Espera 15 minutos antes de enviar otro.';
+export const MENSAJE_ENVIO_FALLIDO = 'No se pudo enviar el correo de activación. Intenta de nuevo en unos minutos.';
 
 const TIPO = 'VERIFICACION_CORREO' as const;
 
@@ -47,13 +65,13 @@ export class VerificacionService {
   /** CA-01: primer enlace, justo después de que el Administrador crea la cuenta. */
   async enviarAlCrear(usuarioId: number): Promise<void> {
     const usuario = await this.usuarios.buscarParaVerificacion(this.baseDatos.consultor, { id: usuarioId });
-    if (usuario && !usuario.correoVerificado) await this.emitir(usuario);
+    if (usuario && necesitaEnlace(usuario)) await this.emitir(usuario);
   }
 
   /** Reenvío desde la pantalla pública de fallo. Responde lo mismo exista o no la cuenta. */
   async reenviarPorCorreo(correo: string): Promise<{ mensaje: string }> {
     const usuario = await this.usuarios.buscarParaVerificacion(this.baseDatos.consultor, { correo });
-    if (usuario && !usuario.correoVerificado && usuario.estado !== 'DESACTIVADA') {
+    if (usuario && necesitaEnlace(usuario)) {
       if (!(await this.emitir(usuario))) {
         this.logger.warn(`Límite de enlaces de verificación alcanzado para la cuenta ${usuario.id}`);
       }
@@ -68,6 +86,34 @@ export class VerificacionService {
     if (usuario.correoVerificado) throw new ConflictException(MENSAJE_YA_VERIFICADO);
     if (!(await this.emitir(usuario))) throw new HttpException(MENSAJE_DEMASIADOS, HttpStatus.TOO_MANY_REQUESTS);
     return { mensaje: `Te enviamos un enlace nuevo a ${usuario.correo}. Revisa también la carpeta de spam.` };
+  }
+
+  /**
+   * El Administrador reenvía el enlace de activación a una cuenta «Por
+   * registrar» (HU-M1-12). Espera al proveedor para avisarle si el envío falló.
+   */
+  async reenviarActivacion(administrador: UsuarioAutenticado, usuarioId: number): Promise<{ mensaje: string }> {
+    exigirAdministrador(administrador);
+    const usuario = await this.usuarios.buscarParaVerificacion(this.baseDatos.consultor, { id: usuarioId });
+    if (!usuario) throw new NotFoundException(MENSAJE_CUENTA_NO_EXISTE);
+    if (usuario.estado !== 'POR_REGISTRAR') throw new ConflictException(MENSAJE_SOLO_POR_REGISTRAR);
+
+    const token = await this.crearToken(usuario);
+    if (!token) throw new HttpException(MENSAJE_LIMITE_REENVIO, HttpStatus.TOO_MANY_REQUESTS);
+    try {
+      await this.correo.enviar(this.mensajePara(usuario, token));
+    } catch (error) {
+      this.logger.error((error as Error).message);
+      throw new BadGatewayException(MENSAJE_ENVIO_FALLIDO);
+    }
+    await this.auditoria.registrar(this.baseDatos.consultor, {
+      modulo: 'M1',
+      tabla: 'usuario',
+      registroId: usuario.id,
+      accion: 'REENVIAR_ACTIVACION',
+      usuarioId: administrador.id,
+    });
+    return { mensaje: `Enviamos un enlace de activación nuevo a ${usuario.correo}.` };
   }
 
   /** CA-04: lo que ve la persona sobre su propia cuenta. */
@@ -100,11 +146,22 @@ export class VerificacionService {
   }
 
   /**
-   * Crea un enlace nuevo (anulando los anteriores) y lo envía en segundo plano.
-   * false si la cuenta ya pidió el máximo de enlaces en la ventana.
+   * Crea un enlace nuevo y lo envía en segundo plano. false si la cuenta ya
+   * pidió el máximo de enlaces en la ventana.
    */
   private async emitir(usuario: UsuarioParaVerificacion): Promise<boolean> {
-    const token = await this.baseDatos.transaccion(async (consultor) => {
+    const token = await this.crearToken(usuario);
+    if (!token) return false;
+    // Sin await: la respuesta no espera al proveedor de correo.
+    enSegundoPlano(
+      this.correo.enviar(this.mensajePara(usuario, token)).catch((error: Error) => this.logger.error(error.message)),
+    );
+    return true;
+  }
+
+  /** Token nuevo, que anula los anteriores; null si se alcanzó el límite de la ventana. */
+  private crearToken(usuario: UsuarioParaVerificacion): Promise<string | null> {
+    return this.baseDatos.transaccion(async (consultor) => {
       const desde = new Date(Date.now() - VENTANA_SOLICITUDES_MS);
       if ((await this.tokens.contarRecientes(consultor, usuario.id, TIPO, desde)) >= MAX_SOLICITUDES) return null;
       const nuevo = randomBytes(32).toString('base64url');
@@ -112,13 +169,22 @@ export class VerificacionService {
       await this.tokens.crear(consultor, usuario.id, TIPO, hashToken(nuevo), new Date(Date.now() + HORAS_VIGENCIA * 3_600_000));
       return nuevo;
     });
-    if (!token) return false;
-
-    const enlace = `${urlAplicacion()}/app/#/verificar?token=${token}`;
-    // Sin await: la respuesta no espera al proveedor de correo.
-    void this.correo
-      .enviar(correoVerificacion({ para: usuario.correo, nombre: usuario.nombre, enlace, horas: HORAS_VIGENCIA }))
-      .catch((error: Error) => this.logger.error(error.message));
-    return true;
   }
+
+  /** «Por registrar»: activar la cuenta (HU-M1-12). Ya activa: solo verificar el correo. */
+  private mensajePara(usuario: UsuarioParaVerificacion, token: string): CorreoSaliente {
+    const porActivar = usuario.estado === 'POR_REGISTRAR';
+    const datos = {
+      para: usuario.correo,
+      nombre: usuario.nombre,
+      enlace: `${urlAplicacion()}/app/#/${porActivar ? 'activar' : 'verificar'}?token=${token}`,
+      horas: HORAS_VIGENCIA,
+    };
+    return porActivar ? correoActivacion(datos) : correoVerificacion(datos);
+  }
+}
+
+/** Una cuenta por activar, o activa con el correo sin verificar. Nunca una desactivada. */
+function necesitaEnlace(usuario: UsuarioParaVerificacion): boolean {
+  return usuario.estado === 'POR_REGISTRAR' || (usuario.estado === 'ACTIVA' && !usuario.correoVerificado);
 }
