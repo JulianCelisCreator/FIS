@@ -7,6 +7,7 @@ import { AutorizacionesRepository } from './repositories/autorizaciones.reposito
 import { PolizasRepository } from './repositories/polizas.repository.js';
 import { SesionesRepository } from './repositories/sesiones.repository.js';
 import { UsuariosRepository } from './repositories/usuarios.repository.js';
+import { ActivacionProfesorService } from './services/activacion-profesor.service.js';
 import { AutorizacionesService } from './services/autorizaciones.service.js';
 import { CierreSesionService } from './services/cierre-sesion.service.js';
 import { CuentasService } from './services/cuentas.service.js';
@@ -30,6 +31,7 @@ import { AlmacenPolizas } from './utils/archivo-poliza.js';
     RolesService,
     IngresoService,
     CierreSesionService,
+    ActivacionProfesorService,
     AutorizacionesService,
     PolizasService,
     UsuariosRepository,

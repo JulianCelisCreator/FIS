@@ -26,7 +26,7 @@ export function MarcoAplicacion({
   paginaActual: string
   children: ReactNode
 }) {
-  const { sesion, cerrarSesion } = useSesion()
+  const { sesion, cerrarSesion, avisoSesion, descartarAvisoSesion } = useSesion()
   const [esMovil, setEsMovil] = useState(() => window.matchMedia(CONSULTA_MOVIL).matches)
   const [menuAbierto, setMenuAbierto] = useState(false)
   const [saliendo, setSaliendo] = useState(false)
@@ -138,7 +138,23 @@ export function MarcoAplicacion({
         </div>
       </aside>
 
-      <main className="vl-main">{children}</main>
+      <main className="vl-main">
+        {avisoSesion && (
+          <div className="app-toast" role="status" aria-live="polite">
+            <div className="vl-alert vl-alert--success">
+              <p className="vl-alert__title">{avisoSesion}</p>
+              <button
+                className="vl-button vl-button--ghost vl-button--sm"
+                type="button"
+                onClick={descartarAvisoSesion}
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        )}
+        {children}
+      </main>
     </div>
   )
 }

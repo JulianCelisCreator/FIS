@@ -11,11 +11,15 @@ export enum Rol {
   VISITANTE = 'VISITANTE',
 }
 
+/** Estado de la cuenta en la sesión: «Por registrar» solo puede completar la activación. */
+export type EstadoCuentaSesion = 'POR_REGISTRAR' | 'ACTIVA';
+
 /** Usuario de la solicitud, con sus roles y los permisos de esos roles (M1-07). */
 export interface UsuarioAutenticado {
   id: number;
   roles: Rol[];
   permisos: string[];
+  estado?: EstadoCuentaSesion;
 }
 
 export interface SolicitudAutenticada extends Request {

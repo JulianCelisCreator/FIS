@@ -28,12 +28,20 @@ beforeAll(async () => {
 function crearServicio(usuario: Partial<UsuarioParaIngreso> | null) {
   const sesionesCreadas: NuevaSesion[] = [];
   const registrarIngreso = vi.fn().mockResolvedValue(undefined);
+  const roles = usuario?.roles ?? [Rol.CONTADOR];
   const usuarios = {
     buscarParaIngreso: vi.fn().mockResolvedValue(
-      usuario && { id: 2, nombre: 'Martha Gómez', estado: 'ACTIVA', contrasenaHash: hashGuardado, ...usuario },
+      usuario && {
+        id: 2,
+        nombre: 'Martha Gómez',
+        estado: 'ACTIVA',
+        contrasenaHash: hashGuardado,
+        roles,
+        ...usuario,
+      },
     ),
     registrarIngreso,
-    rolesYPermisos: vi.fn().mockResolvedValue({ roles: [Rol.CONTADOR], permisos: ['M5_PAGO_REGISTRAR'] }),
+    rolesYPermisos: vi.fn().mockResolvedValue({ roles, permisos: ['M5_PAGO_REGISTRAR'] }),
   } as unknown as UsuariosRepository;
   const sesiones = {
     crear: vi.fn((_c: Consultor, nueva: NuevaSesion) => {
@@ -57,6 +65,8 @@ describe('IngresoService.iniciar (HU-M1-02)', () => {
       nombre: 'Martha Gómez',
       roles: [Rol.CONTADOR],
       permisos: ['M5_PAGO_REGISTRAR'],
+      estado: 'ACTIVA',
+      debeCambiarContrasena: false,
     });
     expect(sesionesCreadas).toHaveLength(1);
     expect(sesionesCreadas[0].tokenHash).toBe(hashTokenSesion(resultado.token));
@@ -87,8 +97,21 @@ describe('IngresoService.iniciar (HU-M1-02)', () => {
     expect(sesionesCreadas).toHaveLength(0);
   });
 
-  it('una cuenta «Por registrar» no ingresa hasta activarse (precondición: cuenta habilitada)', async () => {
-    const { servicio, sesionesCreadas } = crearServicio({ estado: 'POR_REGISTRAR' });
+  it('HU-M1-12 CA-02: el Profesor «Por registrar» entra solo a crear su contraseña', async () => {
+    const { servicio, sesionesCreadas } = crearServicio({ estado: 'POR_REGISTRAR', roles: [Rol.PROFESOR] });
+
+    const resultado = await servicio.iniciar(ingreso, contexto);
+
+    expect(resultado.sesion).toMatchObject({
+      estado: 'POR_REGISTRAR',
+      debeCambiarContrasena: true,
+      roles: [Rol.PROFESOR],
+    });
+    expect(sesionesCreadas).toHaveLength(1);
+  });
+
+  it('una cuenta «Por registrar» de otro rol no ingresa hasta que el Administrador la habilite', async () => {
+    const { servicio, sesionesCreadas } = crearServicio({ estado: 'POR_REGISTRAR', roles: [Rol.CONTADOR] });
     await expect(servicio.iniciar(ingreso, contexto)).rejects.toThrow(
       new ForbiddenException(MENSAJE_CUENTA_POR_REGISTRAR),
     );

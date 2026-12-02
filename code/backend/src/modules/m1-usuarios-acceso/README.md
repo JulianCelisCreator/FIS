@@ -43,6 +43,37 @@ Base: `/m1/polizas`. Todas las rutas exigen sesión válida (`AutenticacionGuard
 - Los archivos se guardan en `POLIZAS_DIR` o, por defecto, en `uploads/polizas` (excluido de git con `.gitignore`). Se sirven por la ruta autenticada, nunca como estáticos.
 - Cada registro emite una entrada de `auditoria` (`REGISTRAR_POLIZA`). Si falla la transacción, se elimina el archivo recién guardado.
 
+## HU-M1-12 · Activación de la cuenta de Profesor
+
+### Flujo
+
+1. El Administrador crea la cuenta con `POST /m1/cuentas` (HU-M1-01): queda `POR_REGISTRAR` y recibe una contraseña temporal aleatoria, mostrada una sola vez.
+2. El Profesor ingresa con `POST /m1/acceso/ingreso`. La respuesta trae `estado: "POR_REGISTRAR"` y `debeCambiarContrasena: true`; la sesión solo sirve para la activación.
+3. `GET /sesion` también acepta esa sesión pendiente para que la pantalla «Crea tu contraseña» sobreviva a una recarga. En este estado el `AppShell` no muestra navegación de gestión.
+4. El Profesor envía `POST /m1/acceso/activar` con `contrasena` y `confirmarContrasena`. La API reemplaza el hash, marca `estado = ACTIVA` y `activado_en = now()` en una sola transacción, registra la auditoría y devuelve la sesión habilitada.
+5. En ingresos posteriores la cuenta ya es `ACTIVA`: no se pide de nuevo el cambio ni se repite la activación.
+
+| Método | Ruta | Uso |
+| --- | --- | --- |
+| `POST` | `/m1/acceso/activar` | Cambia la contraseña temporal y activa la cuenta (`AutenticacionPendienteGuard`) |
+
+### Criterios de aceptación
+
+- **CA-01:** mientras el estado sea `POR_REGISTRAR`, `AutenticacionGuard` (el de todas las rutas de gestión) rechaza la sesión; solo `GET /sesion` y `POST /m1/acceso/activar` la aceptan.
+- **CA-02:** el primer ingreso con la contraseña temporal abre la pantalla de creación de contraseña.
+- **CA-03:** el cambio de contraseña y el paso a `ACTIVA` son atómicos. Si algo falla, no queda una cuenta activa con la contraseña temporal.
+- **CA-04:** una cuenta ya `ACTIVA` vuelve al ingreso normal; `activar` responde `409` si se intenta repetir.
+- **CA-05:** el listado de Usuarios muestra «Por registrar» (neutral) y «Cuenta activa» (success) para los Profesores.
+- **CA-06:** el hash de la temporal se reemplaza; si el Profesor intenta reutilizarla como nueva contraseña, se rechaza.
+
+### Decisiones y supuestos
+
+- La marca de «debe cambiar contraseña» es el estado `POR_REGISTRAR`; no se agrega una columna nueva. Al activar, el estado pasa a `ACTIVA`.
+- Solo las cuentas con rol `PROFESOR` usan este flujo. Los demás roles creados por el Administrador siguen esperando la habilitación desde HU-M1-05.
+- La política de contraseña reutiliza la de HU-M1-08: mínimo 8 caracteres y máximo 128. Debe ser distinta a la temporal y coincidir con la confirmación.
+- La vigencia de la contraseña temporal quedó `[Por definir]` en el requisito; por ahora no vence por tiempo. Mientras no se active, la cuenta no puede usar funciones de gestión.
+- La activación queda en `auditoria` con acción `ACTIVAR` y el estado anterior, sin guardar la contraseña.
+
 ### Pruebas
 
 ```bash

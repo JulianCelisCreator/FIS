@@ -13,6 +13,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [sesionRecienCerrada, setSesionRecienCerrada] = useState(false)
+  const [avisoSesion, setAvisoSesion] = useState<string | null>(null)
 
   useEffect(() => {
     let vigente = true
@@ -28,10 +29,11 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const establecerSesion = (nueva: Sesion) => {
+  const establecerSesion = (nueva: Sesion, aviso?: string) => {
     setSesion(nueva)
     setError(null)
     setSesionRecienCerrada(false)
+    setAvisoSesion(aviso ?? null)
   }
 
   const cerrarSesion = async () => {
@@ -42,6 +44,7 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
     window.location.hash = ''
     setSesion(null)
     setError(null)
+    setAvisoSesion(null)
     setSesionRecienCerrada(true)
   }
 
@@ -52,6 +55,8 @@ export function ProveedorSesion({ children }: { children: ReactNode }) {
         cargando,
         error,
         establecerSesion,
+        avisoSesion,
+        descartarAvisoSesion: () => setAvisoSesion(null),
         cerrarSesion,
         sesionRecienCerrada,
         tienePermiso: (permiso: string) => sesion?.permisos.includes(permiso) ?? false,

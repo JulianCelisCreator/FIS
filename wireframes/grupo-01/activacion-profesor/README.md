@@ -10,14 +10,15 @@
 
 ## Plan de componentes respetado (spec §6 W06)
 
-`AppShell` privada, `Stepper`, `StatusBadge` profesor, `DataTable` mínima de por activar, menú de usuario + `Button` cerrar, `Toast success`. Sin activar manualmente.
+`AppShell` privada, `Stepper`, `StatusBadge` profesor, `DataTable` mínima de por activar, menú de usuario + `Button` cerrar, `Toast success`. La activación se completa con `Button primary` «Activar cuenta» después de crear la contraseña personal.
 
 ## Decisiones
 
-- Vista del Prof: cuenta creada por admin@escuela.com el 20/09/2026 (`Por registrar`), primer `Ingresar` que dispara la activación automática, resultado `Cuenta activa` el 21/09/2026 con `Alert success`.
-- Los Toast “Cuenta activada” y “Sesión cerrada” se disparan con las acciones reales (ingresar / confirmar cierre).
+- Vista del Prof: cuenta creada por admin@escuela.com el 20/09/2026 (`Por registrar`), primer ingreso con contraseña temporal y pantalla «Crea tu contraseña». Al enviar la nueva contraseña, la cuenta pasa a `Cuenta activa` el 21/09/2026 con `Alert success`.
+- La activación exige una contraseña personal distinta a la temporal; el botón «Activar cuenta» es explícito porque reemplaza la clave y habilita el rol en una sola operación.
+- Los Toast “Cuenta activada” y “Sesión cerrada” se disparan con las acciones reales (activar / confirmar cierre).
 - Cierre con `Dialog/Confirm` simple, sin motivo.
-- Tabla Adm con 2 profesores (Andrés `Por registrar`, Laura `Cuenta activa`): evidencia que el Adm ve el estado sin activación manual.
+- Tabla Adm con 2 profesores (Andrés `Por registrar`, Laura `Cuenta activa`): evidencia que el Adm distingue ambos estados.
 - Prof `Por registrar` sin gestión; tras activarse solo sus grupos y patinadores.
 
 ## Brechas

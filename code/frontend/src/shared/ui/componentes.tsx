@@ -71,6 +71,11 @@ const ESTADOS: Record<string, Record<string, [string, Tono]>> = {
     desactivada: ['Desactivada', 'neutral'],
   },
 
+  profesor: {
+    'por-registrar': ['Por registrar', 'neutral'],
+    'cuenta-activa': ['Cuenta activa', 'success'],
+  },
+
   plan: {
     activo: ['Activo', 'success'],
     inactivo: ['Inactivo', 'neutral'],

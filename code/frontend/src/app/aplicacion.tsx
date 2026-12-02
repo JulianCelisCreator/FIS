@@ -5,6 +5,7 @@ import { FamiliaMenor } from '../modules/m1-usuarios-acceso/components/familia-m
 import { NuevaCuenta } from '../modules/m1-usuarios-acceso/components/nueva-cuenta.tsx'
 import { Usuarios } from '../modules/m1-usuarios-acceso/components/usuarios.tsx'
 import { PantallaAcceso } from '../modules/m1-usuarios-acceso/components/pantalla-acceso.tsx'
+import { PantallaActivacion } from '../modules/m1-usuarios-acceso/components/pantalla-activacion.tsx'
 import { AsignarCambiarPlan } from '../modules/m5-planes-tarifas-pagos/components/asignar-cambiar-plan.tsx'
 import { Cartera } from '../modules/m5-planes-tarifas-pagos/components/cartera.tsx'
 import { HistorialPagos } from '../modules/m5-planes-tarifas-pagos/components/historial-pagos.tsx'
@@ -92,6 +93,16 @@ export function Aplicacion() {
 
   // Sin sesión: ingreso de M1 (HU-M1-02), sin el marco interno ni la navegación por rol.
   if (!sesion) return <PantallaAcceso />
+
+  // HU-M1-12 CA-01: mientras la cuenta esté «Por registrar», el AppShell no
+  // muestra navegación de gestión; solo la pantalla para crear la contraseña.
+  if (sesion.estado === 'POR_REGISTRAR' || sesion.debeCambiarContrasena) {
+    return (
+      <MarcoAplicacion navegacion={[]} paginaActual="activar-cuenta">
+        <PantallaActivacion />
+      </MarcoAplicacion>
+    )
+  }
 
   const usuarios = [
     ...(tieneRol('ADMINISTRADOR') ? PANTALLAS_ADMINISTRADOR : []),

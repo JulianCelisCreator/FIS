@@ -18,6 +18,20 @@ type Aviso = { tono: 'success' | 'error'; texto: string } | null
 const ROLES = Object.entries(NOMBRE_ROL) as [Rol, string][]
 
 /**
+ * HU-M1-12 CA-05: para una cuenta de Profesor, el estado del catálogo es
+ * «Por registrar» → «Cuenta activa». Las demás cuentas usan «Activa».
+ */
+function insigniaDeCuenta(cuenta: CuentaListada): { entidad: string; estado: string } {
+  if (cuenta.roles.includes('PROFESOR') && cuenta.estado !== 'DESACTIVADA') {
+    return {
+      entidad: 'profesor',
+      estado: cuenta.estado === 'POR_REGISTRAR' ? 'por-registrar' : 'cuenta-activa',
+    }
+  }
+  return { entidad: 'cuenta', estado: ESTADO_INSIGNIA[cuenta.estado] }
+}
+
+/**
  * HU-M1-05 · Usuarios. El Administrador ve todas las cuentas, las busca y
  * filtra (en el servidor), crea una nueva (HU-M1-01), la desactiva o la
  * reactiva. Nunca se elimina una cuenta.
@@ -201,7 +215,10 @@ export function Usuarios() {
                         )}
                       </td>
                       <td data-label="Estado">
-                        <Insignia entidad="cuenta" estado={ESTADO_INSIGNIA[cuenta.estado]} />
+                        {(() => {
+                          const insignia = insigniaDeCuenta(cuenta)
+                          return <Insignia entidad={insignia.entidad} estado={insignia.estado} />
+                        })()}
                       </td>
                       <td data-label="Acciones">
                         {/* La propia cuenta no se desactiva ni cambia de rol desde aquí. */}

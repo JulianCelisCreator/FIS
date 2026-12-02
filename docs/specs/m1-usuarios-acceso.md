@@ -207,12 +207,12 @@ Página: Activación de profesor            Módulo: M1     Grupo: 01
 RF: M1-12 Activación de cuenta de profesor (Prof+Adm+Sis, Automático Media, depende de M1-02, M1-05, M1-07, M1-08; Por registrar → Cuenta activa en primer ingreso, una sola vez) + M1-03 Cierre de sesión (todos, Acción) + M1-07 transversal. Origen PDF: RF-M1-03 (no permite gestión mientras está Por registrar).
 Actor que la ve: Prof nuevo (Andrés Torres, andres.torres@example.com) en primer ingreso + Adm que creó la cuenta y ve el estado.
 Qué ve y qué NO ve ese actor (privacidad): Prof Por registrar no ve gestión (usuarios, planes, resultados); tras activarse ve solo sus grupos y patinadores. Cierre disponible en menú de usuario en todas las pantallas privadas.
-Objetivo de la pantalla en una frase: Mostrar que la cuenta se activa sola al primer ingreso y que cerrar sesión es explícito y confirma.
-Datos que muestra o captura, con ejemplos reales: tarjeta Andrés Torres, Profesor, Por registrar creado por admin@escuela.com el 20/09/2026; al ingresar 21/09/2026 pasa a Cuenta activa; menú usuario "Andrés Torres · Profesor" con opción "Cerrar sesión"; Toast "Sesión cerrada" / "Cuenta activada".
+Objetivo de la pantalla en una frase: Mostrar que el primer ingreso exige crear una contraseña personal, activa la cuenta una sola vez y que cerrar sesión es explícito y confirma.
+Datos que muestra o captura, con ejemplos reales: tarjeta Andrés Torres, Profesor, Por registrar creado por admin@escuela.com el 20/09/2026; al ingresar 21/09/2026 define su nueva contraseña y pasa a Cuenta activa; menú usuario "Andrés Torres · Profesor" con opción "Cerrar sesión"; Toast "Sesión cerrada" / "Cuenta activada".
 Estados a cubrir (de status-and-formats.md): cuenta de profesor Por registrar (neutral) y Cuenta activa (success) con StatusBadge; Stepper Creada → Por registrar → Primer ingreso → Cuenta activa.
-Acción principal y acciones secundarias: principal primer "Ingresar" que dispara activación automática (sin botón manual de activar); secundaria "Cerrar sesión" (ghost/secondary) con confirmación simple, sin motivo.
+Acción principal y acciones secundarias: principal "Activar cuenta" tras escribir la nueva contraseña y su confirmación (reemplaza la temporal); secundaria "Cerrar sesión" (ghost/secondary) con confirmación simple, sin motivo.
 Salida: wireframes/grupo-01/activacion-profesor/
-Plan de componentes a respetar (§6 W06): AppShell privada, Stepper, StatusBadge, Card mínima o DataTable de por activar, menú usuario + Button cerrar, Toast success. Sin activar manualmente.
+Plan de componentes a respetar (§6 W06): AppShell privada, Stepper, StatusBadge, Card mínima o DataTable de por activar, Alert info, dos TextInput de contraseña con confirmación, Button primary "Activar cuenta", menú usuario + Button cerrar, Toast success.
 Primero confirma que respetas este plan; luego genera.
 ```
 

@@ -25,6 +25,12 @@ export interface UsuarioParaIngreso {
   nombre: string;
   estado: 'POR_REGISTRAR' | 'ACTIVA' | 'DESACTIVADA';
   contrasenaHash: string;
+  roles: Rol[];
+}
+
+/** Cuenta bloqueada para completar la activación (HU-M1-12) en una transacción. */
+export interface UsuarioParaActivacion extends UsuarioParaIngreso {
+  correo: string;
 }
 
 export type EstadoUsuario = 'POR_REGISTRAR' | 'ACTIVA' | 'DESACTIVADA';
@@ -97,12 +103,52 @@ export class UsuariosRepository {
   /** Datos para verificar el ingreso (HU-M1-02). Incluye el hash: nunca se devuelve al cliente. */
   async buscarParaIngreso(consultor: Consultor, correo: string): Promise<UsuarioParaIngreso | null> {
     const { rows } = await consultor.query<UsuarioParaIngreso>(
-      `SELECT id, nombres || ' ' || apellidos AS nombre, estado, contrasena_hash AS "contrasenaHash"
-       FROM usuario
-       WHERE lower(correo) = lower($1)`,
+      `SELECT u.id, u.nombres || ' ' || u.apellidos AS nombre, u.estado,
+              u.contrasena_hash AS "contrasenaHash",
+              COALESCE((SELECT array_agg(r.codigo ORDER BY r.codigo)
+                        FROM usuario_rol ur JOIN rol r ON r.id = ur.rol_id
+                        WHERE ur.usuario_id = u.id), '{}') AS roles
+       FROM usuario u
+       WHERE lower(u.correo) = lower($1)`,
       [correo],
     );
     return rows[0] ?? null;
+  }
+
+  /**
+   * HU-M1-12: lee la cuenta bloqueándola para que la verificación de la
+   * contraseña temporal, el cambio y el paso a ACTIVA ocurran una sola vez.
+   */
+  async buscarParaActivacion(consultor: Consultor, usuarioId: number): Promise<UsuarioParaActivacion | null> {
+    const { rows } = await consultor.query<UsuarioParaActivacion>(
+      `SELECT u.id, u.nombres || ' ' || u.apellidos AS nombre, u.correo, u.estado,
+              u.contrasena_hash AS "contrasenaHash",
+              COALESCE((SELECT array_agg(r.codigo ORDER BY r.codigo)
+                        FROM usuario_rol ur JOIN rol r ON r.id = ur.rol_id
+                        WHERE ur.usuario_id = u.id), '{}') AS roles
+       FROM usuario u
+       WHERE u.id = $1
+       FOR UPDATE OF u`,
+      [usuarioId],
+    );
+    return rows[0] ?? null;
+  }
+
+  /**
+   * HU-M1-12: reemplaza la contraseña temporal y activa la cuenta en una sola
+   * sentencia. La condición sobre el estado evita una segunda activación.
+   */
+  async activarProfesor(consultor: Consultor, usuarioId: number, contrasenaHash: string): Promise<boolean> {
+    const resultado = await consultor.query(
+      `UPDATE usuario
+          SET contrasena_hash = $2,
+              estado = 'ACTIVA',
+              activado_en = now()
+        WHERE id = $1
+          AND estado = 'POR_REGISTRAR'`,
+      [usuarioId, contrasenaHash],
+    );
+    return (resultado.rowCount ?? 0) > 0;
   }
 
   /** Roles de la cuenta y los permisos de esos roles (CA-04: solo lo autorizado para su rol). */

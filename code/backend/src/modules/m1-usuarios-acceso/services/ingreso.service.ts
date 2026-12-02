@@ -1,6 +1,6 @@
 import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { crearTokenSesion, DURACION_SESION_MS } from '../../../common/auth/token-sesion.js';
-import type { Rol } from '../../../common/auth/usuario-autenticado.js';
+import { Rol, type EstadoCuentaSesion } from '../../../common/auth/usuario-autenticado.js';
 import { BaseDatosService } from '../../../common/database/base-datos.service.js';
 import type { IniciarSesionDto } from '../dto/iniciar-sesion.dto.js';
 import { SesionesRepository } from '../repositories/sesiones.repository.js';
@@ -21,7 +21,14 @@ export interface ContextoIngreso {
 export interface SesionIniciada {
   token: string;
   expiraEn: Date;
-  sesion: { id: number; nombre: string; roles: Rol[]; permisos: string[] };
+  sesion: {
+    id: number;
+    nombre: string;
+    roles: Rol[];
+    permisos: string[];
+    estado: EstadoCuentaSesion;
+    debeCambiarContrasena: boolean;
+  };
 }
 
 /**
@@ -54,11 +61,17 @@ export class IngresoService {
     }
     // Desde aquí la persona demostró ser dueña de la cuenta: los mensajes pueden ser específicos.
     if (usuario.estado === 'DESACTIVADA') throw new ForbiddenException(MENSAJE_CUENTA_DESACTIVADA); // CA-03
-    // Precondición «cuenta habilitada»: la activación de «Por registrar» es otra historia (HU-M1-12).
-    if (usuario.estado !== 'ACTIVA') throw new ForbiddenException(MENSAJE_CUENTA_POR_REGISTRAR);
+    // HU-M1-12: el Profesor «Por registrar» sí entra, pero solo puede crear su
+    // contraseña y activar la cuenta. Los demás roles esperan al Administrador.
+    const activacionPendiente =
+      usuario.estado === 'POR_REGISTRAR' && usuario.roles.includes(Rol.PROFESOR);
+    if (usuario.estado !== 'ACTIVA' && !activacionPendiente) {
+      throw new ForbiddenException(MENSAJE_CUENTA_POR_REGISTRAR);
+    }
 
     const { token, hash } = crearTokenSesion();
     const expiraEn = new Date(Date.now() + DURACION_SESION_MS);
+    const estado: EstadoCuentaSesion = activacionPendiente ? 'POR_REGISTRAR' : 'ACTIVA';
 
     return this.baseDatos.transaccion(async (cliente) => {
       await this.sesiones.crear(cliente, {
@@ -70,7 +83,18 @@ export class IngresoService {
       });
       await this.usuarios.registrarIngreso(cliente, usuario.id);
       const { roles, permisos } = await this.usuarios.rolesYPermisos(cliente, usuario.id);
-      return { token, expiraEn, sesion: { id: usuario.id, nombre: usuario.nombre, roles, permisos } };
+      return {
+        token,
+        expiraEn,
+        sesion: {
+          id: usuario.id,
+          nombre: usuario.nombre,
+          roles,
+          permisos,
+          estado,
+          debeCambiarContrasena: activacionPendiente,
+        },
+      };
     });
   }
 }

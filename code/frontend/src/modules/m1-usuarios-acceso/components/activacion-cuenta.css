@@ -1,0 +1,19 @@
+/* HU-M1-12 · Crea tu contraseña. Solo disposición; colores y tipografía
+   vienen de tokens.css y app.css. Formulario en una columna, también en móvil. */
+
+.m1-activacion {
+  max-width: 44rem;
+}
+
+.m1-activacion__form {
+  max-width: 32rem;
+}
+
+.m1-activacion__ver {
+  margin-top: 0.25rem;
+}
+
+.m1-activacion .vl-stack > .m1-activacion__accion {
+  margin-top: 0.75rem;
+  width: 100%;
+}

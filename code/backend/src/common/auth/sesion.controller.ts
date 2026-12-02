@@ -1,5 +1,5 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
-import { AutenticacionGuard } from './autenticacion.guard.js';
+import { AutenticacionSesionGuard } from './autenticacion-sesion.guard.js';
 import { UsuarioActual } from './decoradores.js';
 import { SesionService } from './sesion.service.js';
 import type { UsuarioAutenticado } from './usuario-autenticado.js';
@@ -10,7 +10,7 @@ export class SesionController {
 
   /** Usuario de la sesión actual, con su rol y permisos (para mostrar el menú según el rol). */
   @Get()
-  @UseGuards(AutenticacionGuard)
+  @UseGuards(AutenticacionSesionGuard)
   actual(@UsuarioActual() usuario: UsuarioAutenticado) {
     return this.sesionService.actual(usuario);
   }

@@ -37,25 +37,25 @@
         <nav class="ps-breadcrumb" aria-label="Ruta">
           <span>Mi cuenta</span><span aria-hidden="true">/</span><span aria-current="page">Activación de cuenta</span>
         </nav>
-        <h1>Activación de cuenta</h1>
-        <p class="ps-text-body-sm">Tu cuenta se activa sola al primer ingreso. Cerrar sesión siempre pide confirmación.</p>
+        <h1>Crea tu contraseña</h1>
+        <p class="ps-text-body-sm">Reemplaza la contraseña temporal que te entregó el club para activar tu cuenta.</p>
         <p class="ps-text-caption">RF-M1-12 Activación de cuenta de profesor · RF-M1-03 Cierre de sesión</p>
       </div>
     </header>
 
     <section class="ps-stack" aria-labelledby="t-progreso">
       <h2 id="t-progreso" class="ps-text-heading-h4">Progreso de activación</h2>
-      <ol class="ps-stepper" aria-label="Pasos">
+      <ol class="ps-stepper" id="stepper" aria-label="Pasos">
         <li class="ps-stepper__step" data-state="completed"><span class="ps-stepper__dot"></span><span>1. Creada por Adm <span class="ps-text-caption">· Completado</span></span></li>
         <li class="ps-stepper__step" data-state="completed"><span class="ps-stepper__dot"></span><span>2. Por registrar <span class="ps-text-caption">· Completado</span></span></li>
-        <li class="ps-stepper__step" data-state="completed"><span class="ps-stepper__dot"></span><span>3. Primer ingreso <span class="ps-text-caption">· Completado</span></span></li>
-        <li class="ps-stepper__step" data-state="current" aria-current="step"><span class="ps-stepper__dot"></span><span>4. Cuenta activa <span class="ps-text-caption">· Paso actual</span></span></li>
+        <li class="ps-stepper__step" data-state="current" aria-current="step"><span class="ps-stepper__dot"></span><span>3. Primer ingreso <span class="ps-text-caption">· Paso actual</span></span></li>
+        <li class="ps-stepper__step" data-state="pending"><span class="ps-stepper__dot"></span><span>4. Cuenta activa <span class="ps-text-caption">· Pendiente</span></span></li>
       </ol>
     </section>
 
     <section class="ps-card ps-stack" aria-labelledby="t-cuenta">
       <h2 id="t-cuenta" class="ps-text-heading-h4">Tu cuenta</h2>
-      <p><ps-status-badge entity="profesor" status="por-registrar"></ps-status-badge></p>
+      <p><ps-status-badge id="badge-cuenta" entity="profesor" status="por-registrar"></ps-status-badge></p>
       <dl class="ps-dl">
         <div><dt>Nombre</dt><dd>Andrés Torres</dd></div>
         <div><dt>Rol</dt><dd>Profesor</dd></div>
@@ -63,23 +63,33 @@
       </dl>
     </section>
 
-    <section class="ps-card ps-stack" aria-labelledby="t-ingreso">
-      <h2 id="t-ingreso" class="ps-text-heading-h4">Primer ingreso</h2>
-      <p class="ps-text-body-sm">Ingresa con tu correo. La activación es automática: no hay ningún botón de activar.</p>
-      <form id="form-ingreso" class="ps-stack" novalidate>
-        <ps-field label="Correo electrónico">
-          <input class="ps-input" type="email" value="andres.torres@example.com" readonly>
-        </ps-field>
-        <ps-field label="Contraseña" required for="clave">
-          <input id="clave" class="ps-input" type="password" autocomplete="current-password" placeholder="••••••••">
-        </ps-field>
-        <button class="ps-button ps-button--primary ps-button--lg g1-auth__submit" type="submit">Ingresar</button>
-      </form>
-      <div class="ps-alert ps-alert--success" role="status">
-        <ps-icon name="check-circle"></ps-icon>
-        <p>Cuenta activada el 21/09/2026. Ya ves tus grupos y tus patinadores.</p>
+    <section class="ps-card ps-stack" aria-labelledby="t-clave">
+      <h2 id="t-clave" class="ps-text-heading-h4">Crea tu contraseña</h2>
+      <div class="ps-alert ps-alert--info" role="status">
+        <ps-icon name="info"></ps-icon>
+        <div>
+          <p class="ps-text-label">Es tu primer ingreso</p>
+          <p class="ps-text-body-sm">Crea una contraseña personal para activar tu cuenta. Solo tú la conocerás.</p>
+        </div>
       </div>
-      <p><ps-status-badge entity="profesor" status="cuenta-activa"></ps-status-badge></p>
+      <form id="form-activar" class="ps-stack" novalidate>
+        <ps-field label="Nueva contraseña" required help="Mínimo 8 caracteres. No uses la contraseña temporal." for="nueva-clave">
+          <input id="nueva-clave" class="ps-input" type="password" autocomplete="new-password" placeholder="••••••••">
+        </ps-field>
+        <ps-field label="Confirmar contraseña" required for="confirmar-clave">
+          <input id="confirmar-clave" class="ps-input" type="password" autocomplete="new-password" placeholder="••••••••">
+        </ps-field>
+        <label class="ps-cluster ps-text-body-sm" for="ver-clave">
+          <input id="ver-clave" class="ps-checkbox" type="checkbox">
+          <span>Mostrar contraseña</span>
+        </label>
+        <button class="ps-button ps-button--primary ps-button--lg g1-auth__submit" type="submit">Activar cuenta</button>
+      </form>
+      <div id="aviso-activada" class="ps-alert ps-alert--success" role="status" hidden>
+        <ps-icon name="check-circle"></ps-icon>
+        <p>Cuenta activada el 21/09/2026. Ya puedes usar las funciones de tu rol.</p>
+      </div>
+      <p id="badge-activa" hidden><ps-status-badge entity="profesor" status="cuenta-activa"></ps-status-badge></p>
     </section>
 
     <section class="ps-card ps-stack" aria-labelledby="t-sesion">
@@ -92,7 +102,7 @@
 
     <section class="ps-stack" aria-labelledby="t-por-activar">
       <h2 id="t-por-activar" class="ps-text-heading-h4">Profesores por activar (vista Adm)</h2>
-      <p class="ps-text-body-sm">La Administradora creó estas cuentas y ve su estado. No hay activación manual.</p>
+      <p class="ps-text-body-sm">La Administradora creó estas cuentas y ve su estado. El Profesor activa la suya al crear su contraseña.</p>
       <ps-data-table>
         <table class="ps-table">
           <thead>
@@ -110,8 +120,10 @@
       <h2 id="notas" class="ps-text-heading-h5">Notas del wireframe</h2>
       <p class="ps-text-caption">No forman parte de la interfaz.</p>
       <div class="ps-text-body-sm"><ul>
-        <li>El Prof <span class="ps-text-label">Por registrar</span> no ve gestión (usuarios, planes, resultados); tras activarse ve solo sus grupos y patinadores.</li>
-        <li>Al pulsar <span class="ps-text-label">Ingresar</span> aparece el Toast “Cuenta activada”; al confirmar el cierre, el Toast “Sesión cerrada”. El cierre no pide motivo.</li>
+        <li>El Prof <span class="ps-text-label">Por registrar</span> no ve gestión (usuarios, planes, resultados); solo esta pantalla hasta crear su contraseña.</li>
+        <li>La contraseña temporal solo sirve para llegar aquí. Al pulsar <span class="ps-text-label">Activar cuenta</span> se guarda la contraseña personal, la cuenta pasa a <span class="ps-text-label">Cuenta activa</span> y la temporal deja de funcionar.</li>
+        <li>La activación ocurre una sola vez; los siguientes ingresos van directo a las funciones del rol.</li>
+        <li>Al activar aparece el Toast “Cuenta activada”; al confirmar el cierre, el Toast “Sesión cerrada”. El cierre no pide motivo.</li>
         <li>M1-03 y M1-07 son transversales: el menú de usuario con Cerrar sesión existe en todas las pantallas privadas (W03–W06).</li>
       </ul></div>
     </aside>
@@ -125,10 +137,34 @@
 </ps-app-shell>
 <script type="module" src="../assets/grupo-01.js"></script>
 <script type="module">
-document.getElementById("form-ingreso").addEventListener("submit", (event) => {
+const nueva = document.getElementById("nueva-clave");
+const confirmar = document.getElementById("confirmar-clave");
+
+document.getElementById("ver-clave").addEventListener("change", (event) => {
+  const tipo = event.target.checked ? "text" : "password";
+  nueva.type = tipo;
+  confirmar.type = tipo;
+});
+
+document.getElementById("form-activar").addEventListener("submit", (event) => {
   event.preventDefault();
+  if (nueva.value.length < 8 || nueva.value !== confirmar.value) {
+    nueva.setAttribute("aria-invalid", "true");
+    return;
+  }
+  nueva.removeAttribute("aria-invalid");
+  document.getElementById("aviso-activada").hidden = false;
+  document.getElementById("badge-activa").hidden = false;
+  const stepper = document.getElementById("stepper");
+  stepper.querySelectorAll(".ps-stepper__step").forEach((paso, indice) => {
+    paso.dataset.state = indice < 3 ? "completed" : "current";
+    paso.toggleAttribute("aria-current", indice === 3);
+  });
+  document.getElementById("badge-cuenta").setAttribute("status", "cuenta-activa");
+  document.getElementById("form-activar").hidden = true;
   window.PS.toast({ tone: "success", title: "Cuenta activada", message: "Bienvenido, Andrés Torres." });
 });
+
 document.addEventListener("ps-confirm", (event) => {
   if (event.target.closest("#dlg-cerrar")) {
     window.PS.toast({ tone: "success", title: "Sesión cerrada", message: "Volviste a la pantalla de acceso." });

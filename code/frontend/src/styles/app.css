@@ -930,6 +930,26 @@ fieldset {
   color: var(--alert-ink);
 }
 
+/* Confirmación breve tras una acción (p. ej. «Cuenta activada», HU-M1-12). */
+.app-toast {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 30;
+  width: min(24rem, calc(100vw - 2rem));
+}
+
+.app-toast .vl-alert {
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  box-shadow: var(--shadow-panel);
+}
+
+.app-toast .vl-alert__title {
+  margin: 0;
+}
+
 /* --------------------------------------------------------------------------
    Tablas: carriles con la marca de señal en la fila bajo el cursor
    -------------------------------------------------------------------------- */

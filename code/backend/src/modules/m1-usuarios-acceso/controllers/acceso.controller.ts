@@ -1,11 +1,16 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { AutenticacionPendienteGuard } from '../../../common/auth/autenticacion-pendiente.guard.js';
+import { UsuarioActual } from '../../../common/auth/decoradores.js';
 import {
   COOKIE_SESION,
   leerCookie,
   opcionesCookieSesion,
 } from '../../../common/auth/token-sesion.js';
+import type { UsuarioAutenticado } from '../../../common/auth/usuario-autenticado.js';
+import { ActivarCuentaDto } from '../dto/activar-cuenta.dto.js';
 import { IniciarSesionDto } from '../dto/iniciar-sesion.dto.js';
+import { ActivacionProfesorService } from '../services/activacion-profesor.service.js';
 import { CierreSesionService } from '../services/cierre-sesion.service.js';
 import { IngresoService } from '../services/ingreso.service.js';
 
@@ -15,6 +20,7 @@ export class AccesoController {
   constructor(
     private readonly ingresoService: IngresoService,
     private readonly cierreSesionService: CierreSesionService,
+    private readonly activacionProfesorService: ActivacionProfesorService,
   ) {}
 
   /**
@@ -34,6 +40,18 @@ export class AccesoController {
     });
     respuesta.cookie(COOKIE_SESION, token, { ...opcionesCookieSesion(), expires: expiraEn });
     return sesion;
+  }
+
+  /**
+   * HU-M1-12: el Profesor «Por registrar» define su contraseña personal.
+   * La sesión temporal solo sirve para esta ruta; al terminar, la cuenta pasa
+   * a ACTIVA y la respuesta trae la sesión ya habilitada para su rol.
+   */
+  @Post('activar')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AutenticacionPendienteGuard)
+  activar(@UsuarioActual() usuario: UsuarioAutenticado, @Body() dto: ActivarCuentaDto) {
+    return this.activacionProfesorService.activar(usuario, dto);
   }
 
   /**
