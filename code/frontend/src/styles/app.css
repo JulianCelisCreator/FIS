@@ -466,6 +466,14 @@ p {
   gap: 1rem;
 }
 
+.app-m2-tab-content {
+  min-width: 0;
+}
+
+.app-m2-tab-content > .vl-card {
+  max-width: 60rem;
+}
+
 .app-m2-lista__fila {
   min-width: 0;
   padding: 1rem;

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Alerta, Campo } from '../../../shared/ui/componentes.tsx'
+import { Alerta, Campo, Pestanas } from '../../../shared/ui/componentes.tsx'
 import { useSesion } from '../../../shared/sesion/use-sesion.ts'
 import { formatoFecha } from '../../../shared/utils/formato.ts'
 import {
@@ -24,6 +24,8 @@ import {
   type ResultadoEvaluacion,
   type ResumenEntrenamiento,
 } from '../types/seguimiento.types.ts'
+
+type PestanaSeguimiento = 'evaluacion' | 'habilidades' | 'observaciones' | 'propuesta' | 'historial'
 
 function textoResultado(resultado: ResultadoEvaluacion): string {
   if (resultado === 'APROBADO') return 'Aprobado'
@@ -55,6 +57,20 @@ export function SeguimientoProfesor() {
   const puedeRegistrar = tienePermiso(PERMISOS_M2_SEGUIMIENTO.seguimientoRegistrar)
   const puedeProponer = tienePermiso(PERMISOS_M2_SEGUIMIENTO.categoriaProponer)
     || tienePermiso(PERMISOS_M2_SEGUIMIENTO.categoriaPromoverDirecto)
+  const pestanas: { id: PestanaSeguimiento; texto: string }[] = [
+    ...(puedeRegistrar
+      ? [
+          { id: 'evaluacion' as const, texto: 'Evaluación' },
+          { id: 'habilidades' as const, texto: 'Habilidades' },
+          { id: 'observaciones' as const, texto: 'Observaciones' },
+        ]
+      : []),
+    ...(puedeProponer ? [{ id: 'propuesta' as const, texto: 'Cambio de categoría' }] : []),
+    { id: 'historial', texto: 'Trayectoria' },
+  ]
+  const [pestana, setPestana] = useState<PestanaSeguimiento>(
+    puedeRegistrar ? 'evaluacion' : puedeProponer ? 'propuesta' : 'historial',
+  )
   const [patinadores, setPatinadores] = useState<ResumenEntrenamiento[]>([])
   const [categorias, setCategorias] = useState<CategoriaClub[]>([])
   const [niveles, setNiveles] = useState<{ id: number; nombre: string; orden: number }[]>([])
@@ -285,8 +301,20 @@ export function SeguimientoProfesor() {
             </dl>
           </section>
 
-          <div className="app-cols app-cols--2">
-            {puedeRegistrar && (
+          <Pestanas
+            etiqueta="Tareas de seguimiento"
+            activa={pestana}
+            alCambiar={setPestana}
+            opciones={pestanas}
+          />
+          <div
+            id={`panel-${pestana}`}
+            className="app-m2-tab-content"
+            role="tabpanel"
+            aria-labelledby={`pestana-${pestana}`}
+            tabIndex={0}
+          >
+            {puedeRegistrar && pestana === 'evaluacion' && (
               <section className="vl-card vl-stack" aria-labelledby="m2-evaluacion-titulo">
                 <h2 id="m2-evaluacion-titulo" className="vl-text-heading-h4">Registrar evaluación</h2>
                 <form className="vl-stack" onSubmit={enviarEvaluacion}>
@@ -313,7 +341,7 @@ export function SeguimientoProfesor() {
               </section>
             )}
 
-            {puedeRegistrar && (
+            {puedeRegistrar && pestana === 'habilidades' && (
               <section className="vl-card vl-stack" aria-labelledby="m2-habilidades-titulo">
                 <h2 id="m2-habilidades-titulo" className="vl-text-heading-h4">Habilidades</h2>
                 {habilidades.length === 0
@@ -345,7 +373,7 @@ export function SeguimientoProfesor() {
               </section>
             )}
 
-            {puedeRegistrar && (
+            {puedeRegistrar && pestana === 'observaciones' && (
               <section className="vl-card vl-stack" aria-labelledby="m2-observacion-titulo">
                 <h2 id="m2-observacion-titulo" className="vl-text-heading-h4">Registrar observación</h2>
                 <form className="vl-stack" onSubmit={guardarObservacion}>
@@ -363,7 +391,13 @@ export function SeguimientoProfesor() {
               </section>
             )}
 
-            {puedeProponer && ficha.categoria && (
+            {puedeProponer && pestana === 'propuesta' && !ficha.categoria && (
+              <Alerta tono="info" titulo="Sin categoría asignada">
+                Asigna una categoría al patinador antes de proponer el siguiente cambio.
+              </Alerta>
+            )}
+
+            {puedeProponer && pestana === 'propuesta' && ficha.categoria && (
               <section className="vl-card vl-stack" aria-labelledby="m2-proponer-categoria-titulo">
                 <h2 id="m2-proponer-categoria-titulo" className="vl-text-heading-h4">Proponer cambio de categoría</h2>
                 <form className="vl-stack" onSubmit={enviarPropuesta}>
@@ -385,6 +419,8 @@ export function SeguimientoProfesor() {
             )}
           </div>
 
+          {pestana === 'historial' && (
+          <>
           <section className="vl-stack" aria-labelledby="m2-historial-titulo">
             <h2 id="m2-historial-titulo" className="vl-text-heading-h4">Trayectoria deportiva</h2>
             {!historial?.trayectoria.length
@@ -428,6 +464,8 @@ export function SeguimientoProfesor() {
                 </div>
               )}
           </section>
+          </>
+          )}
         </>
       )}
     </div>

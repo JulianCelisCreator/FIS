@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Alerta, Campo } from '../../../shared/ui/componentes.tsx'
+import { Alerta, Campo, Pestanas } from '../../../shared/ui/componentes.tsx'
 import { useSesion } from '../../../shared/sesion/use-sesion.ts'
 import { formatoFecha, formatoFechaDeMarca } from '../../../shared/utils/formato.ts'
 import {
@@ -31,6 +31,7 @@ function rangoEdad(categoria: CategoriaClub): string {
 export function AsignacionCategorias() {
   const { tienePermiso } = useSesion()
   const puedeGestionar = tienePermiso(PERMISOS_M2_SEGUIMIENTO.asignacionGestionar)
+  const [pestana, setPestana] = useState<'asignar' | 'propuestas'>(puedeGestionar ? 'asignar' : 'propuestas')
   const [patinadores, setPatinadores] = useState<PatinadorAsignacion[]>([])
   const [categorias, setCategorias] = useState<CategoriaClub[]>([])
   const [propuestas, setPropuestas] = useState<PropuestaCategoria[]>([])
@@ -193,6 +194,18 @@ export function AsignacionCategorias() {
       {aviso && <Alerta tono="success" titulo="Cambios guardados">{aviso}</Alerta>}
 
       {puedeGestionar && (
+        <Pestanas
+          etiqueta="Tareas de categorías"
+          activa={pestana}
+          alCambiar={setPestana}
+          opciones={[
+            { id: 'asignar', texto: 'Asignar categoría' },
+            { id: 'propuestas', texto: 'Revisar propuestas' },
+          ]}
+        />
+      )}
+
+      {puedeGestionar && pestana === 'asignar' && (
         <section className="vl-stack" aria-labelledby="m2-asignacion-titulo">
           <h2 id="m2-asignacion-titulo" className="vl-text-heading-h4">Asignar o cambiar categoría</h2>
           <form className="vl-filter-bar" onSubmit={guardarAsignacion}>
@@ -263,6 +276,7 @@ export function AsignacionCategorias() {
         </section>
       )}
 
+      {(!puedeGestionar || pestana === 'propuestas') && (
       <section className="vl-stack" aria-labelledby="m2-propuestas-titulo">
         <div className="app-head">
           <h2 id="m2-propuestas-titulo" className="vl-text-heading-h4">{puedeGestionar ? 'Propuestas de los profesores' : 'Mis propuestas'}</h2>
@@ -304,6 +318,7 @@ export function AsignacionCategorias() {
           ))}
         </div>
       </section>
+      )}
     </div>
   )
 }
