@@ -27,7 +27,7 @@ export function MarcoAplicacion({
   paginaActual: string
   children: ReactNode
 }) {
-  const { sesion, cerrarSesion } = useSesion()
+  const { sesion, cerrarSesion, avisoSesion, descartarAvisoSesion } = useSesion()
   const [esMovil, setEsMovil] = useState(() => window.matchMedia(CONSULTA_MOVIL).matches)
   const [menuAbierto, setMenuAbierto] = useState(false)
   const [saliendo, setSaliendo] = useState(false)
@@ -147,6 +147,17 @@ export function MarcoAplicacion({
       <main className="vl-main">
         {/* HU-M1-04: aviso mientras el correo no esté verificado. */}
         <AvisoVerificacion />
+        {/* HU-M1-12: confirmación tras activar la cuenta. */}
+        {avisoSesion && (
+          <div className="app-toast" role="status">
+            <div className="vl-alert vl-alert--success">
+              <p className="vl-alert__title">{avisoSesion}</p>
+              <button className="vl-button vl-button--ghost vl-button--sm" type="button" onClick={descartarAvisoSesion}>
+                Cerrar
+              </button>
+            </div>
+          </div>
+        )}
         {children}
       </main>
     </div>

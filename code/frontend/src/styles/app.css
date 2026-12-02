@@ -2284,3 +2284,33 @@ fieldset {
     width: 100%;
   }
 }
+
+/* Confirmación breve tras una acción (p. ej. «Cuenta activada», HU-M1-12). */
+.app-toast {
+  position: fixed;
+  bottom: 1rem;
+  right: 1rem;
+  z-index: 30;
+  width: 24rem;
+  /* Fondo opaco: el tono de la alerta es translúcido. */
+  background: var(--chalk);
+}
+
+.app-toast .vl-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.app-toast .vl-alert__title {
+  margin: 0;
+}
+
+/* En pantallas angostas va dentro del contenido, sin taparlo. */
+@media (max-width: 979px) {
+  .app-toast {
+    position: static;
+    width: auto;
+    margin-bottom: 1rem;
+  }
+}

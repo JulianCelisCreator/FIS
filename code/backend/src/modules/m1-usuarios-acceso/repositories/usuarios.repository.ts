@@ -144,6 +144,21 @@ export class UsuariosRepository {
     await consultor.query(`UPDATE usuario SET contrasena_hash = $2 WHERE id = $1`, [usuarioId, contrasenaHash]);
   }
 
+  /**
+   * HU-M1-12: reemplaza la contraseña temporal y pasa la cuenta a «Activa» en
+   * una sola sentencia. Solo actúa si la cuenta sigue «Por registrar»; devuelve
+   * false si otra solicitud ya la activó o cambió su estado.
+   */
+  async activar(consultor: Consultor, usuarioId: number, contrasenaHash: string): Promise<boolean> {
+    const { rowCount } = await consultor.query(
+      `UPDATE usuario
+          SET contrasena_hash = $2, estado = 'ACTIVA', activado_en = now()
+        WHERE id = $1 AND estado = 'POR_REGISTRAR'`,
+      [usuarioId, contrasenaHash],
+    );
+    return rowCount === 1;
+  }
+
   /** HU-M1-04: la cuenta por correo o por id, con su estado de verificación. */
   async buscarParaVerificacion(
     consultor: Consultor,
