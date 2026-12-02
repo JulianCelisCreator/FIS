@@ -23,6 +23,7 @@ import { PERMISOS_M5 } from '../modules/m5-planes-tarifas-pagos/types/m5.types.t
 import { NivelesPatinaje } from '../modules/m2-gestion-deportiva/components/niveles-patinaje.tsx'
 import { PerfilesPatinador } from '../modules/m2-gestion-deportiva/components/perfiles-patinador.tsx'
 import { AsociacionPerfiles } from '../modules/m2-gestion-deportiva/components/asociacion-perfiles.tsx'
+import { ConsultaNivelActual } from '../modules/m2-gestion-deportiva/components/consulta-nivel-actual.tsx'
 import { PERMISOS_M2 } from '../modules/m2-gestion-deportiva/types/m2.types.ts'
 import { M4Modulo } from '../modules/m4-competencias-resultados/components/m4-modulo.tsx'
 import { PERMISOS_M4 } from '../modules/m4-competencias-resultados/types/m4.types.ts'
@@ -44,6 +45,7 @@ import { CalendarioInteractivo } from '../modules/m3-grupos-horarios/components/
 import { MarcoAplicacion } from './marco-aplicacion.tsx'
 
 const PANTALLAS = [
+  { pagina: 'm2-nivel-actual', texto: 'Consultar nivel actual', permiso: PERMISOS_M2.nivelConsultar },
   { pagina: 'panel', texto: 'Panel general', grupo: 'Administración', permiso: PERMISOS_PANEL.panelConsultar },
   { pagina: 'm2-niveles', texto: 'Niveles de patinaje', grupo: 'Gestión deportiva', permiso: PERMISOS_M2.nivelGestionar },
   { pagina: 'm2-perfiles-patinador', texto: 'Perfiles de patinador', grupo: 'Gestión deportiva', permiso: PERMISOS_M2.patinadorGestionar },
@@ -262,6 +264,8 @@ export function Aplicacion() {
     contenido = <PerfilesPatinador key={sesion.id} />
   } else if (actual === 'm2-asociaciones') {
     contenido = <AsociacionPerfiles key={sesion.id} />
+  } else if (actual === 'm2-nivel-actual') {
+    contenido = <ConsultaNivelActual key={sesion.id} />
   } else if (actual === 'planes') {
     contenido = <PlanesTarifas key={sesion.id} />
   } else if (actual === 'oferta-planes') {

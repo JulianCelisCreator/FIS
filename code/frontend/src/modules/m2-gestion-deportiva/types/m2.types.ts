@@ -58,3 +58,9 @@ export interface PatinadorConAcudientes {
   fechaNacimiento: string
   acudientes: AcudienteVinculado[]
 }
+
+export interface PerfilNivelActual {
+  id: number
+  nombre: string
+  nivelActual: { nombre: string; orden: number; desde: string } | null
+}
