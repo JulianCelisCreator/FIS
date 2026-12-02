@@ -1,8 +1,10 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import type { AuditoriaRepository } from '../../../common/auditoria/auditoria.repository.js';
+import { hashTokenSesion } from '../../../common/auth/token-sesion.js';
 import { Rol, type UsuarioAutenticado } from '../../../common/auth/usuario-autenticado.js';
 import type { BaseDatosService, Consultor } from '../../../common/database/base-datos.service.js';
 import type { ActivarCuentaDto } from '../dto/activar-cuenta.dto.js';
+import type { SesionesRepository } from '../repositories/sesiones.repository.js';
 import type { UsuarioParaActivacion, UsuariosRepository } from '../repositories/usuarios.repository.js';
 import { hashContrasena, verificarContrasena } from '../utils/contrasena.js';
 import {
@@ -40,6 +42,7 @@ function crearServicio(
   opciones: {
     cuenta?: Partial<UsuarioParaActivacion> | null;
     activada?: boolean;
+    sesionesCerradas?: number;
   } = {},
 ) {
   const actualizaciones: { id: number; hash: string }[] = [];
@@ -50,7 +53,6 @@ function crearServicio(
         : {
             id: 9,
             nombre: 'Andrés Torres',
-            correo: 'andres.torres@example.com',
             estado: 'POR_REGISTRAR',
             contrasenaHash: temporalHash,
             roles: [Rol.PROFESOR],
@@ -68,10 +70,13 @@ function crearServicio(
   } as unknown as UsuariosRepository;
   const registrar = vi.fn().mockResolvedValue(undefined);
   const auditoria = { registrar } as unknown as AuditoriaRepository;
+  const cerrarSesiones = vi.fn().mockResolvedValue(opciones.sesionesCerradas ?? 0);
+  const sesiones = { cerrarDeUsuario: cerrarSesiones } as unknown as SesionesRepository;
   return {
-    servicio: new ActivacionProfesorService(baseDatos, usuarios, auditoria),
+    servicio: new ActivacionProfesorService(baseDatos, usuarios, sesiones, auditoria),
     actualizaciones,
     registrar,
+    cerrarSesiones,
   };
 }
 
@@ -101,9 +106,17 @@ describe('ActivacionProfesorService.activar (HU-M1-12)', () => {
         accion: 'ACTIVAR',
         registroId: 9,
         valorAnterior: { estado: 'POR_REGISTRAR' },
-        valorNuevo: { estado: 'ACTIVA', activadoEn: true },
+        valorNuevo: { estado: 'ACTIVA', activadoEn: true, sesionesCerradas: 0 },
       }),
     );
+  });
+
+  it('cierra las demás sesiones abiertas con la temporal y conserva la actual', async () => {
+    const { servicio, cerrarSesiones } = crearServicio({ sesionesCerradas: 1 });
+
+    await servicio.activar(profesor, dto, 'token-actual');
+
+    expect(cerrarSesiones).toHaveBeenCalledWith(consultor, 9, hashTokenSesion('token-actual'));
   });
 
   it('CA-04: una cuenta ya activa no se vuelve a activar', async () => {
@@ -129,6 +142,15 @@ describe('ActivacionProfesorService.activar (HU-M1-12)', () => {
     await expect(
       servicio.activar(profesor, { contrasena: dto.contrasena, confirmarContrasena: 'OtraClave2026' }),
     ).rejects.toThrow(new BadRequestException(MENSAJE_CONTRASENAS_DIFERENTES));
+    expect(actualizaciones).toHaveLength(0);
+  });
+
+  it('aplica la política de contraseñas de HU-M1-08', async () => {
+    const { servicio, actualizaciones } = crearServicio();
+
+    await expect(
+      servicio.activar(profesor, { contrasena: 'nuevaclave', confirmarContrasena: 'nuevaclave' }),
+    ).rejects.toThrow(BadRequestException);
     expect(actualizaciones).toHaveLength(0);
   });
 

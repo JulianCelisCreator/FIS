@@ -6,6 +6,7 @@ import { MiCuenta } from '../modules/m1-usuarios-acceso/components/mi-cuenta.tsx
 import { NuevaCuenta } from '../modules/m1-usuarios-acceso/components/nueva-cuenta.tsx'
 import { Usuarios } from '../modules/m1-usuarios-acceso/components/usuarios.tsx'
 import { PantallaAcceso } from '../modules/m1-usuarios-acceso/components/pantalla-acceso.tsx'
+import { PantallaActivacion } from '../modules/m1-usuarios-acceso/components/pantalla-activacion.tsx'
 import { RecuperarContrasena } from '../modules/m1-usuarios-acceso/components/recuperar-contrasena.tsx'
 import { RestablecerContrasena } from '../modules/m1-usuarios-acceso/components/restablecer-contrasena.tsx'
 import { VerificarCorreo } from '../modules/m1-usuarios-acceso/components/verificar-correo.tsx'

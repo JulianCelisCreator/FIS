@@ -1,5 +1,8 @@
-// Validaciones de presentación de la activación (HU-M1-12). La API vuelve a
-// validar la política y comprueba que la nueva contraseña no sea la temporal.
+// Validaciones de presentación de la activación (HU-M1-12). Reutiliza la
+// política de HU-M1-08; la API vuelve a validarla y comprueba que la nueva
+// contraseña no sea la temporal.
+
+import { reglasIncumplidas } from './politica-contrasena.ts'
 
 export interface CamposActivacion {
   contrasena: string
@@ -8,19 +11,18 @@ export interface CamposActivacion {
 
 export type ErroresActivacion = Partial<Record<keyof CamposActivacion, string>>
 
-export const LONGITUD_MINIMA_CONTRASENA = 8
-
 export function validarActivacion(campos: CamposActivacion): ErroresActivacion {
-  const errores: ErroresActivacion = {}
-  if (!campos.contrasena) {
-    errores.contrasena = 'Escribe tu nueva contraseña'
-  } else if (campos.contrasena.length < LONGITUD_MINIMA_CONTRASENA) {
-    errores.contrasena = `Usa al menos ${LONGITUD_MINIMA_CONTRASENA} caracteres`
+  const faltan = reglasIncumplidas(campos.contrasena)
+  return {
+    contrasena: !campos.contrasena
+      ? 'Escribe la nueva contraseña'
+      : faltan.length
+        ? faltan.join('. ')
+        : undefined,
+    confirmarContrasena: !campos.confirmarContrasena
+      ? 'Repite la nueva contraseña'
+      : campos.confirmarContrasena !== campos.contrasena
+        ? 'Las contraseñas no coinciden'
+        : undefined,
   }
-  if (!campos.confirmarContrasena) {
-    errores.confirmarContrasena = 'Confirma tu nueva contraseña'
-  } else if (campos.confirmarContrasena !== campos.contrasena) {
-    errores.confirmarContrasena = 'Las contraseñas no coinciden'
-  }
-  return errores
 }

@@ -59,6 +59,9 @@ export function MarcoAplicacion({
 
   const grupos = navegacion.filter((grupo) => grupo.enlaces.length > 0)
   const rolesTexto = sesion?.roles.map((rol) => NOMBRE_ROL[rol]).join(' · ')
+  // HU-M1-12 CA-01: una cuenta «Por registrar» solo puede activarse; no se le
+  // ofrecen enlaces de cuenta ni el aviso de verificación, que exigen ACTIVA.
+  const pendienteActivacion = sesion?.estado === 'POR_REGISTRAR' || sesion?.debeCambiarContrasena
 
   return (
     <div className="vl-shell">
@@ -119,7 +122,7 @@ export function MarcoAplicacion({
                 </div>
               </div>
             )}
-            {sesion && (
+            {sesion && !pendienteActivacion && (
               <a className="vl-user__cuenta" href="#/mi-cuenta" aria-current={paginaActual === 'mi-cuenta' ? 'page' : undefined}>
                 Mi cuenta
               </a>
@@ -146,8 +149,8 @@ export function MarcoAplicacion({
 
       <main className="vl-main">
         {/* HU-M1-04: aviso mientras el correo no esté verificado. */}
-        <AvisoVerificacion />
-        
+        {!pendienteActivacion && <AvisoVerificacion />}
+
         {avisoSesion && (
           <div className="app-toast" role="status" aria-live="polite">
             <div className="vl-alert vl-alert--success">

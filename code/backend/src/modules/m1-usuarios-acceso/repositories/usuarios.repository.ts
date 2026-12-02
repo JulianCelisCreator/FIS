@@ -29,9 +29,7 @@ export interface UsuarioParaIngreso {
 }
 
 /** Cuenta bloqueada para completar la activación (HU-M1-12) en una transacción. */
-export interface UsuarioParaActivacion extends UsuarioParaIngreso {
-  correo: string;
-}
+export type UsuarioParaActivacion = UsuarioParaIngreso;
 
 export type EstadoUsuario = 'POR_REGISTRAR' | 'ACTIVA' | 'DESACTIVADA';
 
@@ -132,7 +130,7 @@ export class UsuariosRepository {
    */
   async buscarParaActivacion(consultor: Consultor, usuarioId: number): Promise<UsuarioParaActivacion | null> {
     const { rows } = await consultor.query<UsuarioParaActivacion>(
-      `SELECT u.id, u.nombres || ' ' || u.apellidos AS nombre, u.correo, u.estado,
+      `SELECT u.id, u.nombres || ' ' || u.apellidos AS nombre, u.estado,
               u.contrasena_hash AS "contrasenaHash",
               COALESCE((SELECT array_agg(r.codigo ORDER BY r.codigo)
                         FROM usuario_rol ur JOIN rol r ON r.id = ur.rol_id

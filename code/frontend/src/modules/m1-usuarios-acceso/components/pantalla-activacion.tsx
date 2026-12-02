@@ -8,6 +8,7 @@ import {
   type CamposActivacion,
   type ErroresActivacion,
 } from '../utils/validar-activacion.ts'
+import { ReglasContrasena } from './reglas-contrasena.tsx'
 import './activacion-cuenta.css'
 
 const ORDEN_CAMPOS: (keyof CamposActivacion)[] = ['contrasena', 'confirmarContrasena']
@@ -95,7 +96,7 @@ export function PantallaActivacion() {
           etiqueta="Nueva contraseña"
           id="activacion-contrasena"
           obligatorio
-          ayuda="Mínimo 8 caracteres. No uses la contraseña temporal."
+          ayuda="No uses la contraseña temporal."
           error={errores.contrasena}
         >
           <input
@@ -105,12 +106,20 @@ export function PantallaActivacion() {
             autoComplete="new-password"
             value={campos.contrasena}
             onChange={(evento) => cambiar('contrasena', evento.target.value)}
-            {...describirCampo('activacion-contrasena', errores.contrasena, true)}
+            aria-invalid={errores.contrasena ? true : undefined}
+            aria-describedby={[
+              'activacion-contrasena-ayuda',
+              'activacion-reglas',
+              errores.contrasena && 'activacion-contrasena-error',
+            ]
+              .filter(Boolean)
+              .join(' ')}
           />
         </Campo>
+        <ReglasContrasena id="activacion-reglas" contrasena={campos.contrasena} />
 
         <Campo
-          etiqueta="Confirmar contraseña"
+          etiqueta="Repite la nueva contraseña"
           id="activacion-confirmarContrasena"
           obligatorio
           error={errores.confirmarContrasena}

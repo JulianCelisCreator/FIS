@@ -6,11 +6,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AuditoriaRepository } from '../../../common/auditoria/auditoria.repository.js';
+import { hashTokenSesion } from '../../../common/auth/token-sesion.js';
 import { Rol, type EstadoCuentaSesion, type UsuarioAutenticado } from '../../../common/auth/usuario-autenticado.js';
 import { BaseDatosService } from '../../../common/database/base-datos.service.js';
 import type { ActivarCuentaDto } from '../dto/activar-cuenta.dto.js';
+import { SesionesRepository } from '../repositories/sesiones.repository.js';
 import { UsuariosRepository } from '../repositories/usuarios.repository.js';
 import { hashContrasena, verificarContrasena } from '../utils/contrasena.js';
+import { reglasIncumplidas } from '../utils/politica-contrasena.js';
 
 export const MENSAJE_SOLO_PROFESOR = 'Solo las cuentas de Profesor se activan con este proceso.';
 export const MENSAJE_CUENTA_NO_EXISTE = 'La cuenta no existe.';
@@ -42,12 +45,21 @@ export class ActivacionProfesorService {
   constructor(
     private readonly baseDatos: BaseDatosService,
     private readonly usuarios: UsuariosRepository,
+    private readonly sesiones: SesionesRepository,
     private readonly auditoria: AuditoriaRepository,
   ) {}
 
-  async activar(usuario: UsuarioAutenticado, dto: ActivarCuentaDto): Promise<SesionActivada> {
+  async activar(
+    usuario: UsuarioAutenticado,
+    dto: ActivarCuentaDto,
+    tokenSesion: string | null = null,
+  ): Promise<SesionActivada> {
     if (!usuario.roles.includes(Rol.PROFESOR)) throw new ForbiddenException(MENSAJE_SOLO_PROFESOR);
     if (dto.contrasena !== dto.confirmarContrasena) throw new BadRequestException(MENSAJE_CONTRASENAS_DIFERENTES);
+
+    // HU-M1-08 CA-04, reutilizado aquí: se devuelve cada condición que falta.
+    const faltan = reglasIncumplidas(dto.contrasena);
+    if (faltan.length > 0) throw new BadRequestException(faltan);
 
     // La cuenta ya está autenticada con la temporal; se reemplaza por una que
     // solo conoce el Profesor. Se calcula antes de bloquear la fila.
@@ -67,13 +79,21 @@ export class ActivacionProfesorService {
       const activada = await this.usuarios.activarProfesor(consultor, cuenta.id, nuevoHash);
       if (!activada) throw new ConflictException(MENSAJE_CUENTA_YA_ACTIVA);
 
+      // HU-M1-08 CA-05, aplicado aquí: la temporal ya no sirve, así que se
+      // cierran las demás sesiones abiertas con ella y se conserva la actual.
+      const sesionesCerradas = await this.sesiones.cerrarDeUsuario(
+        consultor,
+        cuenta.id,
+        tokenSesion ? hashTokenSesion(tokenSesion) : null,
+      );
+
       await this.auditoria.registrar(consultor, {
         modulo: 'M1',
         tabla: 'usuario',
         registroId: cuenta.id,
         accion: 'ACTIVAR',
         valorAnterior: { estado: 'POR_REGISTRAR' },
-        valorNuevo: { estado: 'ACTIVA', activadoEn: true },
+        valorNuevo: { estado: 'ACTIVA', activadoEn: true, sesionesCerradas },
         usuarioId: cuenta.id,
       });
 

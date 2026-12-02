@@ -212,7 +212,7 @@ Datos que muestra o captura, con ejemplos reales: tarjeta Andrés Torres, Profes
 Estados a cubrir (de status-and-formats.md): cuenta de profesor Por registrar (neutral) y Cuenta activa (success) con StatusBadge; Stepper Creada → Por registrar → Primer ingreso → Cuenta activa.
 Acción principal y acciones secundarias: principal "Activar cuenta" tras escribir la nueva contraseña y su confirmación (reemplaza la temporal); secundaria "Cerrar sesión" (ghost/secondary) con confirmación simple, sin motivo.
 Salida: wireframes/grupo-01/activacion-profesor/
-Plan de componentes a respetar (§6 W06): AppShell privada, Stepper, StatusBadge, Card mínima o DataTable de por activar, Alert info, dos TextInput de contraseña con confirmación, Button primary "Activar cuenta", menú usuario + Button cerrar, Toast success.
+Plan de componentes a respetar (§6 W06): AppShell privada, Stepper, StatusBadge, Card mínima o DataTable de por activar, Alert info, dos TextInput de contraseña con confirmación y la política de HU-M1-08, Button primary "Activar cuenta", menú usuario + Button cerrar, Toast success.
 Primero confirma que respetas este plan; luego genera.
 ```
 

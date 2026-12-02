@@ -39,19 +39,20 @@ describe('M1 · Activación de Profesor (e2e, HU-M1-12)', () => {
     expect(activar).not.toHaveBeenCalled();
   });
 
-  it('valida la nueva contraseña en la frontera del API', async () => {
+  it('valida el tamaño máximo de la contraseña en la frontera del API', async () => {
     consultar.mockResolvedValue([
       { id: 9, estado: 'POR_REGISTRAR', roles: [Rol.PROFESOR], permisos: [] },
     ]);
     const activar = vi.spyOn(activacion, 'activar');
+    const demasiadoLarga = 'A1'.repeat(65); // 130 caracteres
 
     const respuesta = await request(app.getHttpServer())
       .post('/m1/acceso/activar')
       .set('Cookie', COOKIE)
-      .send({ contrasena: 'corta', confirmarContrasena: 'corta' })
+      .send({ contrasena: demasiadoLarga, confirmarContrasena: demasiadoLarga })
       .expect(400);
 
-    expect(JSON.stringify(respuesta.body.message)).toContain('al menos 8 caracteres');
+    expect(JSON.stringify(respuesta.body.message)).toContain('128');
     expect(activar).not.toHaveBeenCalled();
   });
 
