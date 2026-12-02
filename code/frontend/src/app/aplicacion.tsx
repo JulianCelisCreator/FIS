@@ -25,6 +25,7 @@ import { NivelesPatinaje } from '../modules/m2-gestion-deportiva/components/nive
 import { PerfilesPatinador } from '../modules/m2-gestion-deportiva/components/perfiles-patinador.tsx'
 import { AsociacionPerfiles } from '../modules/m2-gestion-deportiva/components/asociacion-perfiles.tsx'
 import { PERMISOS_M2 } from '../modules/m2-gestion-deportiva/types/m2.types.ts'
+import { ConsultaNivelActual } from '../modules/m2-gestion-deportiva/components/consulta-nivel-actual.tsx'
 import { M4Modulo } from '../modules/m4-competencias-resultados/components/m4-modulo.tsx'
 import { PERMISOS_M4 } from '../modules/m4-competencias-resultados/types/m4.types.ts'
 import { ConfiguracionGrupos } from '../modules/m3-grupos-horarios/components/configuracion-grupos.tsx'
@@ -59,6 +60,7 @@ const PANTALLAS = [
   { pagina: 'm2-niveles', texto: 'Niveles de patinaje', grupo: 'Gestión deportiva', permiso: PERMISOS_M2.nivelGestionar },
   { pagina: 'm2-perfiles-patinador', texto: 'Perfiles de patinador', grupo: 'Gestión deportiva', permiso: PERMISOS_M2.patinadorGestionar },
   { pagina: 'm2-asociaciones', texto: 'Asociar acudientes', grupo: 'Gestión deportiva', permiso: PERMISOS_M2.acudienteGestionar },
+  { pagina: 'm2-nivel-actual', texto: 'Consultar nivel actual', grupo: 'Gestión deportiva', permiso: PERMISOS_M2.nivelConsultar },
   { pagina: 'm4', texto: 'Competencias y resultados', grupo: 'Competencias y resultados', permiso: PERMISOS_M4.consultar },
   { pagina: 'planes', texto: 'Planes y tarifas', grupo: 'Planes y pagos', permiso: PERMISOS_M5.planGestionar },
   { pagina: 'asignar-plan', texto: 'Asignar o cambiar plan', grupo: 'Planes y pagos', permiso: PERMISOS_M5.planAsignar },
@@ -280,6 +282,8 @@ export function Aplicacion() {
     contenido = <PerfilesPatinador key={sesion.id} />
   } else if (actual === 'm2-asociaciones') {
     contenido = <AsociacionPerfiles key={sesion.id} />
+  } else if (actual === 'm2-nivel-actual') {
+    contenido = <ConsultaNivelActual key={sesion.id} />
   } else if (actual === 'm2-categorias') {
     contenido = <Categorias key={sesion.id} />
   } else if (actual === 'm2-asignaciones' || actual === 'm2-propuestas') {

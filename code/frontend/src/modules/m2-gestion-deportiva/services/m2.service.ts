@@ -5,6 +5,7 @@ import type {
   NivelPatinaje,
   PatinadorConAcudientes,
   PerfilPatinador,
+  PerfilNivelActual,
 } from '../types/m2.types.ts'
 
 export function listarNiveles(): Promise<NivelPatinaje[]> {
@@ -47,4 +48,12 @@ export function vincularAcudiente(
   datos: { acudienteId: number; parentesco: string; esPrincipal: boolean },
 ): Promise<{ id: number }> {
   return pedir(`/m2/patinadores/${patinadorId}/acudientes`, { metodo: 'POST', cuerpo: datos })
+}
+
+export function listarPerfilesConNivel(): Promise<PerfilNivelActual[]> {
+  return pedir('/m2/nivel-actual/patinadores')
+}
+
+export function consultarNivelActual(patinadorId: number): Promise<PerfilNivelActual> {
+  return pedir(`/m2/nivel-actual/patinadores/${patinadorId}`)
 }

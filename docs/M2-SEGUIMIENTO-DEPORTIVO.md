@@ -1,8 +1,10 @@
 # M2 · Seguimiento deportivo (RF-M2-07 a RF-M2-23) — backend
 
-Complementa los PR #44 a #47 (RF-M2-01 a RF-M2-06). Módulo Nest propio: `M2SeguimientoDeportivoModule`
-(`code/backend/src/modules/m2-gestion-deportiva/m2-seguimiento-deportivo.module.ts`). No edita archivos de esos PR,
-salvo una línea en `app.module.ts`. Permisos: `code/backend/db/m2-permisos-seguimiento.sql` (ejecutar tras `schema.sql`).
+Complementa las pantallas de perfiles, asociaciones y niveles del Módulo 2. La consulta de nivel actual (RF-M2-20)
+se registra en `M2GestionDeportivaModule`; categorías y seguimiento deportivo se registran en
+`M2SeguimientoDeportivoModule` (`code/backend/src/modules/m2-gestion-deportiva/m2-seguimiento-deportivo.module.ts`).
+Ambos se importan desde `app.module.ts`. Permisos: aplicar primero `code/backend/db/m2-permisos.sql` y luego
+`code/backend/db/m2-permisos-seguimiento.sql`.
 
 ## Trazabilidad
 
@@ -26,11 +28,12 @@ RF-M2-16 (propuesta de cambio), como en el orden de las dependencias. Confirmar 
 | HU-4.2-16 | RF-M2-17 | `GET /m2/catalogo-club` | e2e «Categorías» |
 | HU-4.2-17 | RF-M2-18 | `GET /m2/categoria-actual` (acudiente) | e2e «Historial y consultas» |
 | HU-4.2-18 | RF-M2-19 | `GET /m2/catalogo-club` (acudiente, sin niveles) | e2e «Categorías» |
+| HU-M2-05 | RF-M2-20 | `GET /m2/nivel-actual/patinadores[/:id]` | Consulta de nivel actual |
 | HU-4.2-20 | RF-M2-21 | `GET /m2/categoria-actual` (patinador) | e2e «Historial y consultas» |
 | HU-4.2-21 | RF-M2-22 | `GET /m2/patinadores/:id/historial` (patinador) | idem |
 | HU-4.2-22 | RF-M2-23 | `GET /m2/mis-observaciones`, `GET/PUT /m2/parametros/observaciones-visibles` | e2e «Observaciones» |
 
-Fuera de este trabajo (en los PR del compañero): RF-M2-01 a 06 y RF-M2-20 (nivel actual).
+Los RF-M2-01 a RF-M2-06 se implementan en las pantallas de perfiles, acudientes y niveles de patinaje.
 
 ## Decisiones tomadas (reversibles; confirmar con el club)
 
