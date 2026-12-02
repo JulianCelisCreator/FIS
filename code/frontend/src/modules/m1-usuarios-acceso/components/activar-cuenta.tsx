@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
+import type { Sesion } from '../../../shared/sesion/sesion.types.ts'
 import { useSesion } from '../../../shared/sesion/use-sesion.ts'
 import { Alerta, Campo } from '../../../shared/ui/componentes.tsx'
-import { activarCuenta, type DatosIngreso } from '../services/acceso.service.ts'
 import { describirCampo } from '../utils/describir-campo.ts'
 import { reglasIncumplidas } from '../utils/politica-contrasena.ts'
 import { MarcoAcceso } from './pantalla-acceso.tsx'
@@ -11,12 +11,22 @@ type Errores = { nueva?: string; confirmacion?: string }
 
 /**
  * HU-M1-12 · «Crea tu contraseña» en el primer ingreso. Llega desde el ingreso
- * cuando la cuenta está «Por registrar» (CA-02), con el correo y la contraseña
- * temporal que la persona acaba de escribir; solo viven en memoria mientras
- * dura esta pantalla. Al guardar, la cuenta queda «Activa» (CA-03) y la
+ * con la contraseña temporal (CA-02), que solo vive en memoria mientras dura
+ * esta pantalla, o desde el enlace del correo de activación. Al guardar, la cuenta queda «Activa» (CA-03) y la
  * persona entra directo con la sesión que abre la API.
  */
-export function ActivarCuenta({ credenciales, alCancelar }: { credenciales: DatosIngreso; alCancelar: () => void }) {
+export function ActivarCuenta({
+  correo,
+  temporal,
+  activar,
+  alCancelar,
+}: {
+  correo: string
+  /** Solo si llegó desde el ingreso; con el enlace del correo no se conoce. */
+  temporal?: string
+  activar: (nueva: string) => Promise<Sesion>
+  alCancelar: () => void
+}) {
   const { establecerSesion } = useSesion()
   const [nueva, setNueva] = useState('')
   const [confirmacion, setConfirmacion] = useState('')
@@ -33,7 +43,7 @@ export function ActivarCuenta({ credenciales, alCancelar }: { credenciales: Dato
         ? 'Escribe la nueva contraseña'
         : faltan.length
           ? faltan.join('. ')
-          : n === credenciales.contrasena
+          : n === temporal
             ? 'La nueva contraseña debe ser distinta de la temporal'
             : undefined,
       confirmacion: !c ? 'Repite la nueva contraseña' : c !== n ? 'Las contraseñas no coinciden' : undefined,
@@ -59,7 +69,10 @@ export function ActivarCuenta({ credenciales, alCancelar }: { credenciales: Dato
     }
     setEnviando(true)
     try {
-      establecerSesion(await activarCuenta(credenciales, nueva), 'Cuenta activada')
+      const sesion = await activar(nueva)
+      // El enlace del correo no debe quedar en la dirección.
+      window.location.hash = ''
+      establecerSesion(sesion, 'Cuenta activada')
     } catch (error) {
       setErrorGeneral(error instanceof Error ? error.message : 'No se pudo activar la cuenta. Intenta de nuevo.')
       setEnviando(false)
@@ -67,7 +80,7 @@ export function ActivarCuenta({ credenciales, alCancelar }: { credenciales: Dato
   }
 
   return (
-    <MarcoAcceso titulo="Crea tu contraseña" texto={`Cuenta ${credenciales.correo}`}>
+    <MarcoAcceso titulo="Crea tu contraseña" texto={`Cuenta ${correo}`}>
       <form className="vl-stack" noValidate onSubmit={enviar}>
         <Alerta tono="info" titulo="Es tu primer ingreso">
           <p>Crea una contraseña personal para activar tu cuenta. La contraseña temporal deja de servir al guardarla.</p>

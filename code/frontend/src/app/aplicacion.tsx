@@ -2,6 +2,7 @@ import { Alerta } from '../shared/ui/componentes.tsx'
 import { useSesion } from '../shared/sesion/use-sesion.ts'
 import { useRuta } from '../shared/utils/use-ruta.ts'
 import { FamiliaMenor } from '../modules/m1-usuarios-acceso/components/familia-menor.tsx'
+import { ActivarConEnlace } from '../modules/m1-usuarios-acceso/components/activar-con-enlace.tsx'
 import { MiCuenta } from '../modules/m1-usuarios-acceso/components/mi-cuenta.tsx'
 import { NuevaCuenta } from '../modules/m1-usuarios-acceso/components/nueva-cuenta.tsx'
 import { Usuarios } from '../modules/m1-usuarios-acceso/components/usuarios.tsx'
@@ -109,6 +110,12 @@ export function Aplicacion() {
         </div>
       </main>
     )
+  }
+
+  // HU-M1-12: enlace de activación del correo. Pública.
+  if (pagina === 'activar') {
+    const token = parametros.get('token') ?? ''
+    return <ActivarConEnlace key={token} token={token} />
   }
 
   // HU-M1-04: enlace de verificación del correo. Pública; con sesión ofrece volver a Velora.

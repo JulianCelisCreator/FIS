@@ -3,7 +3,7 @@ import { useSesion } from '../../../shared/sesion/use-sesion.ts'
 import { NOMBRE_ROL, type Rol } from '../../../shared/sesion/sesion.types.ts'
 import { Alerta, Avatar, Campo, DialogoConfirmacion, Insignia, ListaDatos } from '../../../shared/ui/componentes.tsx'
 import { Icono } from '../../../shared/ui/icono.tsx'
-import { cambiarRol, desactivarCuenta, listarCuentas, reactivarCuenta, TAMANO_PAGINA } from '../services/cuentas.service.ts'
+import { cambiarRol, desactivarCuenta, listarCuentas, reactivarCuenta, reenviarActivacion, TAMANO_PAGINA } from '../services/cuentas.service.ts'
 import {
   ESTADO_INSIGNIA,
   ESTADOS_CUENTA,
@@ -82,6 +82,15 @@ export function Usuarios() {
       recargar({ tono: 'success', texto: `La cuenta de ${cuenta.nombre} ${textoEstado}.` })
     } catch (e) {
       setAviso({ tono: 'error', texto: e instanceof Error ? e.message : 'No se pudo reactivar la cuenta.' })
+    }
+  }
+
+  const reenviar = async (cuenta: CuentaListada) => {
+    setAviso(null)
+    try {
+      setAviso({ tono: 'success', texto: (await reenviarActivacion(cuenta.id)).mensaje })
+    } catch (e) {
+      setAviso({ tono: 'error', texto: e instanceof Error ? e.message : 'No se pudo reenviar el enlace.' })
     }
   }
 
@@ -226,6 +235,7 @@ export function Usuarios() {
                             alCambiarRol={() => setPorCambiarRol(cuenta)}
                             alDesactivar={() => setPorDesactivar(cuenta)}
                             alReactivar={() => void reactivar(cuenta)}
+                            alReenviar={() => void reenviar(cuenta)}
                           />
                         )}
                       </td>
@@ -431,11 +441,13 @@ function MenuCuenta({
   alCambiarRol,
   alDesactivar,
   alReactivar,
+  alReenviar,
 }: {
   cuenta: CuentaListada
   alCambiarRol: () => void
   alDesactivar: () => void
   alReactivar: () => void
+  alReenviar: () => void
 }) {
   const [abierto, setAbierto] = useState(false)
   const contenedor = useRef<HTMLSpanElement>(null)
@@ -455,6 +467,9 @@ function MenuCuenta({
   }, [abierto])
 
   const acciones = [
+    ...(cuenta.estado === 'POR_REGISTRAR'
+      ? [{ id: 'reenviar', texto: 'Reenviar enlace de activación', alElegir: alReenviar }]
+      : []),
     { id: 'rol', texto: 'Cambiar rol', alElegir: alCambiarRol },
     cuenta.estado === 'DESACTIVADA'
       ? { id: 'reactivar', texto: 'Reactivar', alElegir: alReactivar }

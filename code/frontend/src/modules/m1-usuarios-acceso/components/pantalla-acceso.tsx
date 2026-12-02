@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useSesion } from '../../../shared/sesion/use-sesion.ts'
 import { Alerta } from '../../../shared/ui/componentes.tsx'
 import { MarcaVelora } from '../../../shared/ui/marca-velora.tsx'
-import type { DatosIngreso } from '../services/acceso.service.ts'
+import { activarCuenta, type DatosIngreso } from '../services/acceso.service.ts'
 import { ActivarCuenta } from './activar-cuenta.tsx'
 import { FormularioIngreso } from './formulario-ingreso.tsx'
 import './pantalla-acceso.css'
@@ -50,7 +50,16 @@ export function PantallaAcceso() {
   // HU-M1-12: credenciales de una cuenta «Por registrar» que debe crear su contraseña.
   const [porActivar, setPorActivar] = useState<DatosIngreso | null>(null)
 
-  if (porActivar) return <ActivarCuenta credenciales={porActivar} alCancelar={() => setPorActivar(null)} />
+  if (porActivar) {
+    return (
+      <ActivarCuenta
+        correo={porActivar.correo}
+        temporal={porActivar.contrasena}
+        activar={(nueva) => activarCuenta(porActivar, nueva)}
+        alCancelar={() => setPorActivar(null)}
+      />
+    )
+  }
 
   return (
     <MarcoAcceso titulo="Ingresa a Velora" texto="Usa el correo y la contraseña de tu cuenta.">

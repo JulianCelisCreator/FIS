@@ -3,10 +3,12 @@ import type { AuditoriaRepository, EntradaAuditoria } from '../../../common/audi
 import { Rol } from '../../../common/auth/usuario-autenticado.js';
 import type { BaseDatosService, Consultor } from '../../../common/database/base-datos.service.js';
 import type { SesionesRepository } from '../repositories/sesiones.repository.js';
-import type { UsuarioParaIngreso, UsuariosRepository } from '../repositories/usuarios.repository.js';
+import type { TokenEncontrado, TokensRepository } from '../repositories/tokens.repository.js';
+import type { UsuarioParaIngreso, UsuarioParaVerificacion, UsuariosRepository } from '../repositories/usuarios.repository.js';
 import { hashContrasena, verificarContrasena } from '../utils/contrasena.js';
-import { ActivacionService, MENSAJE_IGUAL_A_TEMPORAL, MENSAJE_YA_ACTIVA } from './activacion.service.js';
+import { ActivacionService, MENSAJE_ENLACE_YA_USADO, MENSAJE_IGUAL_A_TEMPORAL, MENSAJE_YA_ACTIVA } from './activacion.service.js';
 import { IngresoService, MENSAJE_CREDENCIALES, MENSAJE_CUENTA_DESACTIVADA } from './ingreso.service.js';
+import { MENSAJE_ENLACE_NO_VALIDO, MENSAJE_ENLACE_VENCIDO } from './verificacion.service.js';
 
 const consultor = {} as Consultor;
 const baseDatos = {
@@ -43,7 +45,7 @@ function crearServicio(usuario: Partial<UsuarioParaIngreso> | null, { activada =
     }),
   } as unknown as AuditoriaRepository;
   const ingreso = new IngresoService(baseDatos, usuarios, sesiones);
-  return { servicio: new ActivacionService(baseDatos, usuarios, ingreso, auditoria), activar, crearSesion, auditorias };
+  return { servicio: new ActivacionService(baseDatos, usuarios, ingreso, auditoria, {} as TokensRepository), activar, crearSesion, auditorias };
 }
 
 const datos = { correo: 'diego.rincon@example.com', contrasenaTemporal: TEMPORAL, contrasenaNueva: NUEVA };
@@ -118,5 +120,94 @@ describe('ActivacionService.activar (HU-M1-12)', () => {
       servicio.activar({ ...datos, contrasenaTemporal: temporalValida, contrasenaNueva: temporalValida }, contexto),
     ).rejects.toThrow(new BadRequestException(MENSAJE_IGUAL_A_TEMPORAL));
     expect(activar).not.toHaveBeenCalled();
+  });
+});
+
+describe('Activación con el enlace del correo', () => {
+  interface Opciones {
+    token?: Partial<TokenEncontrado> | null;
+    cuenta?: Partial<UsuarioParaVerificacion>;
+    activada?: boolean;
+    hash?: string;
+  }
+  function crear({ token = {}, cuenta = {}, activada = true, hash = hashTemporal }: Opciones = {}) {
+    const activar = vi.fn().mockResolvedValue(activada);
+    const marcarCorreoVerificado = vi.fn().mockResolvedValue(undefined);
+    const marcarUsado = vi.fn().mockResolvedValue(undefined);
+    const crearSesion = vi.fn().mockResolvedValue(undefined);
+    const usuarios = {
+      buscarParaVerificacion: vi.fn().mockResolvedValue({
+        id: 7,
+        nombre: 'Diego Rincón',
+        correo: datos.correo,
+        estado: 'POR_REGISTRAR',
+        correoVerificado: false,
+        ...cuenta,
+      }),
+      obtenerContrasenaHash: vi.fn().mockResolvedValue(hash),
+      activar,
+      marcarCorreoVerificado,
+      registrarIngreso: vi.fn().mockResolvedValue(undefined),
+      rolesYPermisos: vi.fn().mockResolvedValue({ roles: [Rol.PROFESOR], permisos: [] }),
+    } as unknown as UsuariosRepository;
+    const tokens = {
+      buscarPorHash: vi.fn().mockResolvedValue(token && { id: 30, usuarioId: 7, usado: false, vencido: false, ...token }),
+      marcarUsado,
+      anularPendientes: vi.fn().mockResolvedValue(undefined),
+    } as unknown as TokensRepository;
+    const registrar = vi.fn().mockResolvedValue(undefined);
+    const ingreso = new IngresoService(baseDatos, usuarios, { crear: crearSesion } as unknown as SesionesRepository);
+    const servicio = new ActivacionService(baseDatos, usuarios, ingreso, { registrar } as unknown as AuditoriaRepository, tokens);
+    return { servicio, activar, marcarCorreoVerificado, marcarUsado, crearSesion, registrar };
+  }
+  const entrada = { token: 'x'.repeat(43), contrasenaNueva: NUEVA };
+
+  it('activa la cuenta, verifica el correo, gasta el enlace y abre la sesión', async () => {
+    const s = crear();
+    const { sesion } = await s.servicio.activarConEnlace(entrada, contexto);
+    expect(sesion.id).toBe(7);
+    expect(await verificarContrasena(NUEVA, (s.activar.mock.calls[0] as [Consultor, number, string])[2])).toBe(true);
+    expect(s.marcarUsado).toHaveBeenCalledWith(consultor, 30);
+    expect(s.marcarCorreoVerificado).toHaveBeenCalledWith(consultor, 7);
+    expect(s.registrar).toHaveBeenCalledWith(consultor, expect.objectContaining({ accion: 'ACTIVAR_CUENTA' }));
+    expect(s.crearSesion).toHaveBeenCalledOnce();
+  });
+
+  const rechazos: [string, Opciones, string][] = [
+    ['no existe', { token: null }, MENSAJE_ENLACE_NO_VALIDO],
+    ['ya se usó', { token: { usado: true } }, MENSAJE_ENLACE_YA_USADO],
+    ['venció', { token: { vencido: true } }, MENSAJE_ENLACE_VENCIDO],
+    ['es de una cuenta desactivada', { cuenta: { estado: 'DESACTIVADA' } }, MENSAJE_CUENTA_DESACTIVADA],
+    ['es de una cuenta ya activa', { cuenta: { estado: 'ACTIVA' } }, MENSAJE_YA_ACTIVA],
+  ];
+  it.each(rechazos)('si el enlace %s, no activa nada', async (_caso, opciones, mensaje) => {
+    const s = crear(opciones);
+    await expect(s.servicio.activarConEnlace(entrada, contexto)).rejects.toThrow(mensaje);
+    expect(s.activar).not.toHaveBeenCalled();
+    expect(s.crearSesion).not.toHaveBeenCalled();
+  });
+
+  it('no acepta la temporal como contraseña nueva ni una débil', async () => {
+    const s = crear({ hash: await hashContrasena(NUEVA) });
+    await expect(s.servicio.activarConEnlace(entrada, contexto)).rejects.toThrow(MENSAJE_IGUAL_A_TEMPORAL);
+    await expect(s.servicio.activarConEnlace({ ...entrada, contrasenaNueva: 'corta' }, contexto)).rejects.toThrow(BadRequestException);
+    expect(s.activar).not.toHaveBeenCalled();
+  });
+
+  it('si otra solicitud la activó primero, no abre sesión', async () => {
+    const s = crear({ activada: false });
+    await expect(s.servicio.activarConEnlace(entrada, contexto)).rejects.toThrow(MENSAJE_YA_ACTIVA);
+    expect(s.crearSesion).not.toHaveBeenCalled();
+  });
+
+  const consultas: [string, Opciones, string][] = [
+    ['por activar', {}, 'POR_ACTIVAR'],
+    ['activada con la temporal y sin verificar', { cuenta: { estado: 'ACTIVA' } }, 'POR_VERIFICAR'],
+    ['ya activada con el enlace', { token: { usado: true }, cuenta: { estado: 'ACTIVA', correoVerificado: true } }, 'YA_ACTIVA'],
+  ];
+  it.each(consultas)('consultar el enlace de una cuenta %s no lo gasta', async (_caso, opciones, estado) => {
+    const s = crear(opciones);
+    await expect(s.servicio.consultarEnlace(entrada.token)).resolves.toEqual({ estado, correo: datos.correo });
+    expect(s.marcarUsado).not.toHaveBeenCalled();
   });
 });

@@ -5,7 +5,7 @@ import {
   leerCookie,
   opcionesCookieSesion,
 } from '../../../common/auth/token-sesion.js';
-import { ActivarCuentaDto } from '../dto/activar-cuenta.dto.js';
+import { ActivarConEnlaceDto, ActivarCuentaDto } from '../dto/activar-cuenta.dto.js';
 import { IniciarSesionDto } from '../dto/iniciar-sesion.dto.js';
 import { RestablecerContrasenaDto, SolicitarRecuperacionDto, TokenRecuperacionDto } from '../dto/recuperacion.dto.js';
 import { ActivacionService } from '../services/activacion.service.js';
@@ -72,6 +72,29 @@ export class AccesoController {
     @Res({ passthrough: true }) respuesta: Response,
   ) {
     const { token, expiraEn, sesion } = await this.activacionService.activar(dto, {
+      ip: solicitud.ip ?? null,
+      userAgent: solicitud.get('user-agent') ?? null,
+    });
+    respuesta.cookie(COOKIE_SESION, token, { ...opcionesCookieSesion(), expires: expiraEn });
+    return sesion;
+  }
+
+  /** HU-M1-12: ¿qué se puede hacer con el enlace del correo? No lo gasta. */
+  @Post('activacion/enlace/validar')
+  @HttpCode(HttpStatus.OK)
+  consultarEnlaceActivacion(@Body() dto: TokenVerificacionDto) {
+    return this.activacionService.consultarEnlace(dto.token);
+  }
+
+  /** HU-M1-12: activar con el enlace del correo; deja la sesión abierta y el correo verificado. */
+  @Post('activacion/enlace')
+  @HttpCode(HttpStatus.OK)
+  async activarConEnlace(
+    @Body() dto: ActivarConEnlaceDto,
+    @Req() solicitud: Request,
+    @Res({ passthrough: true }) respuesta: Response,
+  ) {
+    const { token, expiraEn, sesion } = await this.activacionService.activarConEnlace(dto, {
       ip: solicitud.ip ?? null,
       userAgent: solicitud.get('user-agent') ?? null,
     });

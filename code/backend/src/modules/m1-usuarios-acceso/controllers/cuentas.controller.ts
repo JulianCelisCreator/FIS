@@ -21,6 +21,7 @@ import { FiltrosCuentasDto } from '../dto/filtros-cuentas.dto.js';
 import { CuentasService } from '../services/cuentas.service.js';
 import { GestionCuentasService } from '../services/gestion-cuentas.service.js';
 import { RolesService } from '../services/roles.service.js';
+import { VerificacionService } from '../services/verificacion.service.js';
 
 @Controller('m1/cuentas')
 @UseGuards(AutenticacionGuard)
@@ -29,6 +30,7 @@ export class CuentasController {
     private readonly cuentasService: CuentasService,
     private readonly gestionCuentasService: GestionCuentasService,
     private readonly rolesService: RolesService,
+    private readonly verificacionService: VerificacionService,
   ) {}
 
   /** HU-M1-05 CA-01: listado «Usuarios» con búsqueda, filtros por rol y estado, y paginación. */
@@ -55,6 +57,16 @@ export class CuentasController {
     @Param('usuarioId', ParseIntPipe) usuarioId: number,
   ) {
     return this.gestionCuentasService.desactivar(administrador, usuarioId);
+  }
+
+  /** HU-M1-12: reenviar el enlace de activación a una cuenta «Por registrar». */
+  @Post(':usuarioId/reenviar-activacion')
+  @HttpCode(HttpStatus.OK)
+  reenviarActivacion(
+    @UsuarioActual() administrador: UsuarioAutenticado,
+    @Param('usuarioId', ParseIntPipe) usuarioId: number,
+  ) {
+    return this.verificacionService.reenviarActivacion(administrador, usuarioId);
   }
 
   /** HU-M1-06: asignar o cambiar el rol de una cuenta; el nuevo reemplaza al anterior. */
