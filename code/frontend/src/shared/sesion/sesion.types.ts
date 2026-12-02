@@ -20,8 +20,11 @@ export interface ContextoSesion {
   /** true mientras se consulta si hay una sesión abierta. */
   cargando: boolean
   error: string | null
-  /** Guarda la sesión que devolvió el ingreso (HU-M1-02). */
-  establecerSesion: (sesion: Sesion) => void
+  /** Guarda la sesión que devolvió el ingreso (HU-M1-02) o la activación (HU-M1-12). */
+  establecerSesion: (sesion: Sesion, aviso?: string) => void
+  /** Confirmación breve al entrar, p. ej. «Cuenta activada» (HU-M1-12). */
+  avisoSesion: string | null
+  descartarAvisoSesion: () => void
   /**
    * Cierra la sesión en el servidor y vuelve al ingreso (HU-M1-03). Si el
    * servidor no responde, lanza el error y la sesión sigue abierta.

@@ -71,6 +71,18 @@ const ESTADOS: Record<string, Record<string, [string, Tono]>> = {
     desactivada: ['Desactivada', 'neutral'],
   },
 
+  // HU-M1-04: estado del correo de la cuenta.
+  correo: {
+    verificado: ['Verificado', 'success'],
+    'sin-verificar': ['Sin verificar', 'warning'],
+  },
+
+  // HU-M1-12 CA-05: cuenta de Profesor.
+  profesor: {
+    'por-registrar': ['Por registrar', 'neutral'],
+    'cuenta-activa': ['Cuenta activa', 'success'],
+  },
+
   plan: {
     activo: ['Activo', 'success'],
     inactivo: ['Inactivo', 'neutral'],
@@ -149,6 +161,10 @@ const ESTADOS: Record<string, Record<string, [string, Tono]>> = {
     activo: ['Programado', 'success'],
     reprogramado: ['Reprogramado', 'info'],
     cancelado: ['Anulado', 'neutral'],
+  },
+  competencia: {
+    programada: ['Programada', 'info'],
+    cancelada: ['Cancelada', 'neutral'],
   },
 }
 

@@ -15,6 +15,15 @@ import './usuarios.css'
 
 type Aviso = { tono: 'success' | 'error'; texto: string } | null
 
+/** HU-M1-12 CA-05: un Profesor activo se muestra como «Cuenta activa»; los demás estados no cambian. */
+function InsigniaCuenta({ cuenta }: { cuenta: CuentaListada }) {
+  return cuenta.estado === 'ACTIVA' && cuenta.roles.includes('PROFESOR') ? (
+    <Insignia entidad="profesor" estado="cuenta-activa" />
+  ) : (
+    <Insignia entidad="cuenta" estado={ESTADO_INSIGNIA[cuenta.estado]} />
+  )
+}
+
 const ROLES = Object.entries(NOMBRE_ROL) as [Rol, string][]
 
 /**
@@ -187,7 +196,11 @@ export function Usuarios() {
                           <span>{cuenta.nombre}</span>
                         </span>
                       </td>
-                      <td data-label="Correo" className="m1-usuarios__correo">{cuenta.correo}</td>
+                      <td data-label="Correo">
+                        {/* HU-M1-04 CA-04: el Administrador ve si el correo está verificado. */}
+                        <span className="m1-usuarios__correo">{cuenta.correo}</span>{' '}
+                        <Insignia entidad="correo" estado={cuenta.correoVerificado ? 'verificado' : 'sin-verificar'} />
+                      </td>
                       <td data-label="Rol">
                         {cuenta.roles.length > 0 ? (
                           <span className="m1-usuarios__roles">
@@ -201,7 +214,7 @@ export function Usuarios() {
                         )}
                       </td>
                       <td data-label="Estado">
-                        <Insignia entidad="cuenta" estado={ESTADO_INSIGNIA[cuenta.estado]} />
+                        <InsigniaCuenta cuenta={cuenta} />
                       </td>
                       <td data-label="Acciones">
                         {/* La propia cuenta no se desactiva ni cambia de rol desde aquí. */}

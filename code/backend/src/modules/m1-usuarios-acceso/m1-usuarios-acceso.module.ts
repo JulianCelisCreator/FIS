@@ -7,6 +7,7 @@ import { AutorizacionesRepository } from './repositories/autorizaciones.reposito
 import { SesionesRepository } from './repositories/sesiones.repository.js';
 import { TokensRepository } from './repositories/tokens.repository.js';
 import { UsuariosRepository } from './repositories/usuarios.repository.js';
+import { ActivacionService } from './services/activacion.service.js';
 import { AutorizacionesService } from './services/autorizaciones.service.js';
 import { CambioContrasenaService } from './services/cambio-contrasena.service.js';
 import { CierreSesionService } from './services/cierre-sesion.service.js';
@@ -15,6 +16,7 @@ import { GestionCuentasService } from './services/gestion-cuentas.service.js';
 import { IngresoService } from './services/ingreso.service.js';
 import { RecuperacionService } from './services/recuperacion.service.js';
 import { RolesService } from './services/roles.service.js';
+import { VerificacionService } from './services/verificacion.service.js';
 
 /** M1 · Usuarios y Acceso. */
 @Module({
@@ -33,12 +35,13 @@ import { RolesService } from './services/roles.service.js';
     AutorizacionesService,
     RecuperacionService,
     CambioContrasenaService,
+    ActivacionService,
+    VerificacionService,
     UsuariosRepository,
     SesionesRepository,
     AutorizacionesRepository,
     TokensRepository,
   ],
-  // M4 (RF-M4-09) reutiliza la validación de la autorización sin pasar por la pantalla.
-  exports: [AutorizacionesService],
+  exports: [AutorizacionesService, UsuariosRepository],
 })
 export class M1UsuariosAccesoModule {}
