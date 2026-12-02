@@ -15,6 +15,15 @@ import './usuarios.css'
 
 type Aviso = { tono: 'success' | 'error'; texto: string } | null
 
+/** HU-M1-12 CA-05: un Profesor activo se muestra como «Cuenta activa»; los demás estados no cambian. */
+function InsigniaCuenta({ cuenta }: { cuenta: CuentaListada }) {
+  return cuenta.estado === 'ACTIVA' && cuenta.roles.includes('PROFESOR') ? (
+    <Insignia entidad="profesor" estado="cuenta-activa" />
+  ) : (
+    <Insignia entidad="cuenta" estado={ESTADO_INSIGNIA[cuenta.estado]} />
+  )
+}
+
 const ROLES = Object.entries(NOMBRE_ROL) as [Rol, string][]
 
 /**
@@ -205,7 +214,7 @@ export function Usuarios() {
                         )}
                       </td>
                       <td data-label="Estado">
-                        <Insignia entidad="cuenta" estado={ESTADO_INSIGNIA[cuenta.estado]} />
+                        <InsigniaCuenta cuenta={cuenta} />
                       </td>
                       <td data-label="Acciones">
                         {/* La propia cuenta no se desactiva ni cambia de rol desde aquí. */}

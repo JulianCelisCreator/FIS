@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import type { Sesion } from '../../../shared/sesion/sesion.types.ts'
 import { useSesion } from '../../../shared/sesion/use-sesion.ts'
 import { Alerta, Campo } from '../../../shared/ui/componentes.tsx'
 import { activarCuenta, type DatosIngreso } from '../services/acceso.service.ts'
@@ -15,7 +14,7 @@ type Errores = { nueva?: string; confirmacion?: string }
  * cuando la cuenta está «Por registrar» (CA-02), con el correo y la contraseña
  * temporal que la persona acaba de escribir; solo viven en memoria mientras
  * dura esta pantalla. Al guardar, la cuenta queda «Activa» (CA-03) y la
- * persona entra con la sesión que abre la API.
+ * persona entra directo con la sesión que abre la API.
  */
 export function ActivarCuenta({ credenciales, alCancelar }: { credenciales: DatosIngreso; alCancelar: () => void }) {
   const { establecerSesion } = useSesion()
@@ -26,7 +25,6 @@ export function ActivarCuenta({ credenciales, alCancelar }: { credenciales: Dato
   const [intentado, setIntentado] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null)
-  const [sesion, setSesion] = useState<Sesion | null>(null)
 
   const validar = (n: string, c: string): Errores => {
     const faltan = reglasIncumplidas(n)
@@ -61,27 +59,11 @@ export function ActivarCuenta({ credenciales, alCancelar }: { credenciales: Dato
     }
     setEnviando(true)
     try {
-      setSesion(await activarCuenta(credenciales, nueva))
+      establecerSesion(await activarCuenta(credenciales, nueva), 'Cuenta activada')
     } catch (error) {
       setErrorGeneral(error instanceof Error ? error.message : 'No se pudo activar la cuenta. Intenta de nuevo.')
-    } finally {
       setEnviando(false)
     }
-  }
-
-  if (sesion) {
-    return (
-      <MarcoAcceso titulo="Cuenta activada" texto="Desde ahora ingresas con la contraseña que acabas de crear.">
-        <div className="vl-stack">
-          <Alerta tono="success" titulo="Tu cuenta está activa">
-            <p>Ya puedes usar Velora. Tu contraseña temporal dejó de funcionar.</p>
-          </Alerta>
-          <button className="vl-button vl-button--primary m1-acceso__accion" type="button" onClick={() => establecerSesion(sesion)}>
-            Entrar a Velora
-          </button>
-        </div>
-      </MarcoAcceso>
-    )
   }
 
   return (
