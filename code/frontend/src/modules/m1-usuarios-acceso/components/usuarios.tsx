@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSesion } from '../../../shared/sesion/use-sesion.ts'
 import { NOMBRE_ROL, type Rol } from '../../../shared/sesion/sesion.types.ts'
 import { Alerta, Avatar, Campo, DialogoConfirmacion, Insignia, ListaDatos } from '../../../shared/ui/componentes.tsx'
@@ -451,6 +451,29 @@ function MenuCuenta({
 }) {
   const [abierto, setAbierto] = useState(false)
   const contenedor = useRef<HTMLSpanElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+
+  // La tabla recorta lo que se sale de ella: el menú va en la capa superior
+  // (popover), junto al botón y hacia arriba si abajo no cabe.
+  useLayoutEffect(() => {
+    const lista = menu.current
+    const boton = contenedor.current?.querySelector('button')
+    if (!abierto || !lista || !boton) return
+    lista.showPopover()
+    const r = boton.getBoundingClientRect()
+    const alto = lista.offsetHeight
+    const cabeAbajo = r.bottom + 4 + alto <= window.innerHeight
+    lista.style.top = `${cabeAbajo ? r.bottom + 4 : Math.max(4, r.top - 4 - alto)}px`
+    lista.style.left = `${Math.max(4, r.right - lista.offsetWidth)}px`
+    const cerrar = () => setAbierto(false)
+    window.addEventListener('scroll', cerrar, true)
+    window.addEventListener('resize', cerrar)
+    return () => {
+      window.removeEventListener('scroll', cerrar, true)
+      window.removeEventListener('resize', cerrar)
+      if (lista.matches(':popover-open')) lista.hidePopover()
+    }
+  }, [abierto])
 
   useEffect(() => {
     if (!abierto) return
@@ -490,7 +513,14 @@ function MenuCuenta({
       >
         <Icono nombre="mas" />
       </button>
-      <div id={idMenu} className="vl-menu__list app-menu" role="menu" hidden={!abierto}>
+      <div
+        id={idMenu}
+        ref={menu}
+        className="vl-menu__list app-menu m1-usuarios__menu"
+        role="menu"
+        popover="manual"
+        hidden={!abierto}
+      >
         {acciones.map((accion) => (
           <button
             key={accion.id}
