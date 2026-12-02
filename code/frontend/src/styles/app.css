@@ -1227,6 +1227,20 @@ fieldset {
   flex: 2 1 18rem;
 }
 
+/* Campo con una acción al lado (p. ej. «Pagar el saldo completo»); en móvil la acción baja. */
+.app-campo-accion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.app-campo-accion > .vl-input {
+  flex: 1 1 12rem;
+  width: auto;
+  min-width: 0;
+}
+
 /* Acción de la barra de filtros alineada con la base de los campos. */
 .app-filtro-accion {
   display: flex;

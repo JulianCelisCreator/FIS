@@ -46,9 +46,6 @@ export function OfertaPlanes() {
     <div className="app-page">
       <header className="app-head">
         <div className="vl-stack">
-          <nav className="vl-breadcrumb" aria-label="Ruta">
-            <span>Planes</span>
-          </nav>
           <h1>Planes de la escuela</h1>
           <p className="vl-text-body-sm">
             Planes disponibles y su valor vigente{oferta ? ` al ${formatoFecha(oferta.fecha)}` : ''}.
