@@ -16,6 +16,7 @@ import { GestionCuentasService } from './services/gestion-cuentas.service.js';
 import { IngresoService } from './services/ingreso.service.js';
 import { RecuperacionService } from './services/recuperacion.service.js';
 import { RolesService } from './services/roles.service.js';
+import { VerificacionService } from './services/verificacion.service.js';
 
 /** M1 · Usuarios y Acceso. */
 @Module({
@@ -35,12 +36,12 @@ import { RolesService } from './services/roles.service.js';
     RecuperacionService,
     CambioContrasenaService,
     ActivacionService,
+    VerificacionService,
     UsuariosRepository,
     SesionesRepository,
     AutorizacionesRepository,
     TokensRepository,
   ],
-  // M4 (RF-M4-09) reutiliza la validación de la autorización sin pasar por la pantalla.
-  exports: [AutorizacionesService],
+  exports: [AutorizacionesService, UsuariosRepository],
 })
 export class M1UsuariosAccesoModule {}
