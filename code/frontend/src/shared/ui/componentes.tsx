@@ -48,15 +48,35 @@ const ICONO_TONO: Record<Tono, NombreIcono> = {
   neutral: 'neutro',
 }
 
-/** Aviso en línea. */
-export function Alerta({ tono, titulo, children }: { tono: Exclude<Tono, 'neutral'>; titulo?: string; children?: ReactNode }) {
+/** Aviso en línea. `alCerrar` lo convierte en un aviso descartable. */
+export function Alerta({
+  tono,
+  titulo,
+  alCerrar,
+  children,
+}: {
+  tono: Exclude<Tono, 'neutral'>
+  titulo?: string
+  alCerrar?: () => void
+  children?: ReactNode
+}) {
   return (
     <div className={`vl-alert vl-alert--${tono}`} role={tono === 'error' ? 'alert' : 'status'}>
       <Icono nombre={ICONO_TONO[tono]} />
-      <div>
+      <div className="vl-alert__contenido">
         {titulo && <p className="vl-alert__title">{titulo}</p>}
         {children}
       </div>
+      {alCerrar && (
+        <button
+          className="vl-icon-button vl-alert__cerrar"
+          type="button"
+          aria-label="Cerrar aviso"
+          onClick={alCerrar}
+        >
+          <Icono nombre="cerrar" />
+        </button>
+      )}
     </div>
   )
 }

@@ -976,6 +976,7 @@ fieldset {
   background: var(--chalk);
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  scroll-margin-top: 5rem;
 }
 
 .vl-table {
@@ -1616,7 +1617,7 @@ fieldset {
 
 .app-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1px;
   margin: 0;
   overflow: hidden;
@@ -2312,5 +2313,220 @@ fieldset {
     position: static;
     width: auto;
     margin-bottom: 1rem;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Inventario de uniformes (M6): avisos, carga, filtros y divulgaciones
+   -------------------------------------------------------------------------- */
+
+/* El aviso descartable conserva el ancho del contenido y aparta el cierre. */
+.vl-alert__contenido {
+  flex: 1;
+  min-width: 0;
+}
+
+.vl-alert__cerrar {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  margin: -0.25rem -0.35rem -0.25rem auto;
+}
+
+.vl-alert__cerrar .vl-icono {
+  width: 1rem;
+  height: 1rem;
+}
+
+.app-aviso {
+  animation: app-aviso-entra 0.2s var(--ease);
+}
+
+@keyframes app-aviso-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+
+/* Esqueleto de carga: reproduce la silueta del resumen y la tabla. */
+.app-esqueleto {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.app-esqueleto__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.app-esqueleto__stat {
+  display: grid;
+  gap: 0.65rem;
+  padding: 0.9rem 1rem;
+  background: var(--chalk);
+}
+
+.app-esqueleto__tabla {
+  display: grid;
+  overflow: hidden;
+  background: var(--chalk);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.app-esqueleto__fila {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.95rem 0.85rem;
+  border-top: 1px solid var(--line);
+}
+
+.app-esqueleto__fila:first-child {
+  border-top: 0;
+}
+
+.app-esqueleto__linea {
+  display: block;
+  width: 100%;
+  height: 0.8rem;
+  background: var(--ice-deep);
+  border-radius: var(--radius);
+  animation: app-esqueleto-pulso 1.4s ease-in-out infinite;
+}
+
+.app-esqueleto__stat .app-esqueleto__linea:first-child {
+  width: 60%;
+  height: 0.55rem;
+}
+
+.app-esqueleto__stat .app-esqueleto__linea:last-child {
+  width: 45%;
+  height: 1.4rem;
+}
+
+.app-esqueleto__linea--corta {
+  width: min(8rem, 40%);
+}
+
+@keyframes app-esqueleto-pulso {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Referencias dentro del aviso de stock: legibles sin competir con el título. */
+.app-alerta-lista {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.55rem 0 0;
+  padding-left: 1.1rem;
+  color: var(--ink-soft);
+  font-size: var(--app-fs-caption);
+}
+
+.app-alerta-lista li::marker {
+  color: var(--ink-soft);
+}
+
+.app-alerta-lista .app-referencia {
+  color: var(--ink);
+  font-size: var(--app-fs-small);
+}
+
+/* Filtros: la barra y su estado se leen como una sola unidad. */
+.app-filtros {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.app-filtros__estado {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 0.25rem;
+}
+
+.app-filtros__estado p {
+  margin: 0;
+}
+
+/* El mínimo es contexto, no el dato principal de la celda de stock. */
+.app-stock-meta {
+  color: var(--muted);
+  font-size: var(--app-fs-caption);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.app-stock-bajo .app-stock-meta {
+  color: var(--muted);
+}
+
+/* Reglas: información de consulta, plegada para no desplazar el inventario. */
+.app-detalles {
+  background: var(--chalk);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.app-detalles summary {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.9rem 1rem;
+  font-family: var(--font-display);
+  font-size: var(--app-fs-label);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  cursor: pointer;
+  list-style: none;
+}
+
+.app-detalles summary::-webkit-details-marker {
+  display: none;
+}
+
+.app-detalles summary::after {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1;
+  content: '+';
+}
+
+.app-detalles[open] summary::after {
+  content: '−';
+}
+
+.app-detalles__contenido {
+  max-width: 72ch;
+  padding: 0.85rem 1rem 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.app-detalles__contenido p {
+  max-width: 70ch;
+  color: var(--ink-soft);
+  font-size: var(--app-fs-small);
+}
+
+@media (min-width: 720px) {
+  .app-stats,
+  .app-esqueleto__stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
