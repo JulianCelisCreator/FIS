@@ -8,9 +8,9 @@ import {
   listarHorariosM3,
   listarNotificacionesHorariosM3,
   obtenerCatalogosGruposM3,
+  CATALOGOS_INICIALES_M3,
 } from '../services/m3-grupos.service.ts'
 import {
-  CATALOGOS_M3_FALLBACK,
   ETIQUETA_DIA_COMPLETO,
   ETIQUETA_DIA_CORTO,
   type CatalogosConfiguracionM3,
@@ -54,7 +54,7 @@ type Aviso = { tono: 'success' | 'warning' | 'error' | 'info'; titulo?: string; 
  * con motivo obligatorio y visualización de confirmación de notificaciones enviadas (DEP-M1-05).
  */
 export function ProgramacionHorarios() {
-  const [catalogos, setCatalogos] = useState<CatalogosConfiguracionM3>(CATALOGOS_M3_FALLBACK)
+  const [catalogos, setCatalogos] = useState<CatalogosConfiguracionM3>(CATALOGOS_INICIALES_M3)
   const [grupos, setGrupos] = useState<GrupoConfiguradoM3[]>([])
   const [horarios, setHorarios] = useState<HorarioGrupoM3[]>([])
   const [notificaciones, setNotificaciones] = useState<RegistroNotificacionM1[]>([])
@@ -114,13 +114,27 @@ export function ProgramacionHorarios() {
         incluirCancelados,
       }),
       listarNotificacionesHorariosM3(),
-    ]).then(([cat, listaGrupos, listaHorarios, listaNotif]) => {
-      if (!activo) return
-      setCatalogos(cat)
-      setGrupos(listaGrupos)
-      setHorarios(listaHorarios)
-      setNotificaciones(listaNotif)
-    })
+    ])
+      .then(([cat, listaGrupos, listaHorarios, listaNotif]) => {
+        if (!activo) return
+        setCatalogos(cat)
+        setGrupos(listaGrupos)
+        setHorarios(listaHorarios)
+        setNotificaciones(listaNotif)
+        setAviso(null)
+      })
+      .catch((error: unknown) => {
+        if (!activo) return
+        setCatalogos(CATALOGOS_INICIALES_M3)
+        setGrupos([])
+        setHorarios([])
+        setNotificaciones([])
+        setAviso({
+          tono: 'error',
+          titulo: 'No se pudo cargar la programación',
+          texto: error instanceof Error ? error.message : 'Intenta de nuevo más tarde.',
+        })
+      })
     return () => {
       activo = false
     }
@@ -305,6 +319,7 @@ export function ProgramacionHorarios() {
         <button
           type="button"
           className="vl-button vl-button--primary"
+          disabled={grupos.length === 0 || catalogos.sedes.length === 0}
           onClick={() => prepararNuevaFranja('Lunes', '08:00')}
         >
           + Nueva franja
@@ -490,6 +505,7 @@ export function ProgramacionHorarios() {
                   id="franja-grupo"
                   className="vl-select"
                   value={grupoIdForm}
+                  disabled={grupos.length === 0}
                   onChange={(e) => {
                     const nuevoGid = e.target.value
                     setGrupoIdForm(nuevoGid)
@@ -499,13 +515,15 @@ export function ProgramacionHorarios() {
                     }
                   }}
                 >
-                  {grupos
-                    .filter((g) => g.activo)
-                    .map((g) => (
+                  {grupos.length === 0 ? (
+                    <option value={grupoIdForm}>No hay grupos disponibles</option>
+                  ) : (
+                    grupos.filter((g) => g.activo).map((g) => (
                       <option key={g.grupoId} value={g.grupoId}>
                         {g.nombre} ({g.grupoId})
                       </option>
-                    ))}
+                    ))
+                  )}
                 </select>
               </Campo>
 
@@ -514,13 +532,18 @@ export function ProgramacionHorarios() {
                   id="franja-dia"
                   className="vl-select"
                   value={diaForm}
+                  disabled={catalogos.diasDisponibles.length === 0}
                   onChange={(e) => setDiaForm(e.target.value as DiaSemanaM3)}
                 >
-                  {catalogos.diasDisponibles.map((d) => (
-                    <option key={d} value={d}>
-                      {ETIQUETA_DIA_COMPLETO[d]}
-                    </option>
-                  ))}
+                  {catalogos.diasDisponibles.length === 0 ? (
+                    <option value={diaForm}>No disponible</option>
+                  ) : (
+                    catalogos.diasDisponibles.map((d) => (
+                      <option key={d} value={d}>
+                        {ETIQUETA_DIA_COMPLETO[d]}
+                      </option>
+                    ))
+                  )}
                 </select>
               </Campo>
 
@@ -570,13 +593,18 @@ export function ProgramacionHorarios() {
                     id="franja-sede"
                     className="vl-select"
                     value={sedeIdForm}
+                    disabled={catalogos.sedes.length === 0}
                     onChange={(e) => setSedeIdForm(e.target.value)}
                   >
-                    {catalogos.sedes.map((s) => (
-                      <option key={s.sedeId} value={s.sedeId}>
-                        {s.pista} · Sede {s.nombreSede} (aforo físico máx. {s.aforoMaximoFisico})
-                      </option>
-                    ))}
+                    {catalogos.sedes.length === 0 ? (
+                      <option value={sedeIdForm}>No disponible</option>
+                    ) : (
+                      catalogos.sedes.map((s) => (
+                        <option key={s.sedeId} value={s.sedeId}>
+                          {s.pista} · Sede {s.nombreSede} (aforo físico máx. {s.aforoMaximoFisico})
+                        </option>
+                      ))
+                    )}
                   </select>
                 </Campo>
               </div>
@@ -586,7 +614,12 @@ export function ProgramacionHorarios() {
               <button
                 type="submit"
                 className="vl-button vl-button--primary"
-                disabled={guardando}
+                disabled={
+                  guardando ||
+                  grupos.length === 0 ||
+                  catalogos.diasDisponibles.length === 0 ||
+                  catalogos.sedes.length === 0
+                }
               >
                 {guardando ? 'Guardando…' : 'Guardar'}
               </button>

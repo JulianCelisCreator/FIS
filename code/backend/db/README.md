@@ -7,6 +7,7 @@ DDL de la base de datos de la plataforma (PostgreSQL 17), común a todos los mó
 | `schema.sql` | Todo el DDL: tablas, restricciones, índices, vistas, comentarios y catálogos semilla. |
 | `compose.yaml` | Contenedor de PostgreSQL que carga `schema.sql` al crearse. |
 | `datos-demo.sql` | Datos de demostración con los nombres de los wireframes (M1, M5; opcional, se cargan a mano). |
+| `datos-demo-m2-m3.sql` | Profesor, grupo y matrículas demo para probar el roster/evaluaciones de M2 con las relaciones persistidas de M3. Requiere `datos-demo.sql`, catálogos M2 y sedes M3. |
 | `m2-permisos.sql` | Permisos y asignaciones por rol del módulo M2 (ejecutar después de `schema.sql`). |
 | `m2-permisos-seguimiento.sql` | Permisos del seguimiento deportivo M2 (ejecutar después de `m2-permisos.sql`). |
 | `m4-permisos.sql` | Permisos y asignaciones por rol del módulo M4 (ejecutar después de `schema.sql`). |
@@ -92,6 +93,23 @@ psql -h localhost -U patinaje -d patinaje -f db/m2-permisos-seguimiento.sql
 ```
 
 El script es idempotente y agrega los permisos de categorías, asignaciones, evaluaciones, habilidades, observaciones e historial para los roles correspondientes.
+
+## Integración demo M2 + M3
+
+En una base nueva, carga `datos-demo.sql` una sola vez. Luego aplica las migraciones necesarias de M3 (incluida `2026-11-30-m3-sede-pista-aforo.sql` si la base no tiene esas columnas), `2026-11-30-m3-permisos-y-sedes.sql` y los permisos M2:
+
+```bash
+psql -h localhost -U patinaje -d patinaje -f db/migraciones/2026-11-30-m3-sede-pista-aforo.sql
+psql -h localhost -U patinaje -d patinaje -f db/migraciones/2026-11-30-m3-permisos-y-sedes.sql
+psql -h localhost -U patinaje -d patinaje -f db/m2-permisos.sql
+psql -h localhost -U patinaje -d patinaje -f db/m2-permisos-seguimiento.sql
+psql -h localhost -U patinaje -d patinaje -f db/datos-demo.sql
+psql -h localhost -U patinaje -d patinaje -f db/datos-demo-m2-m3.sql
+```
+
+En una base nueva, ejecuta `datos-demo.sql` antes de `datos-demo-m2-m3.sql`. En una base que ya tiene los usuarios y patinadores demo, no vuelvas a ejecutar `datos-demo.sql`; aplica solo las migraciones/permisos pendientes y el fixture M2/M3.
+
+`datos-demo-m2-m3.sql` es transaccional e idempotente. Crea `profesor.demo@escuela.com` usando el hash actual de la cuenta demo de Andrea (en una base recién cargada, la contraseña es `Velora2026`), una ficha laboral M6, el grupo «Demo M2 - seguimiento deportivo» y relaciones activas con los cinco patinadores de `datos-demo.sql`. Solo inicializa los catálogos M2 si están vacíos; aborta de forma segura si hay catálogos solo inactivos, falta una sede o patinadores demo, o alguno ya pertenece a otro grupo.
 
 ## Convenciones
 

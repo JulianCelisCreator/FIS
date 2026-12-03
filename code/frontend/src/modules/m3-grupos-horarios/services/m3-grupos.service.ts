@@ -1,4 +1,4 @@
-import { pedir } from '../../../shared/services/cliente-api.ts'
+import { ErrorApi, pedir } from '../../../shared/services/cliente-api.ts'
 import {
   CATALOGOS_M3_FALLBACK,
   GRUPOS_M3_FALLBACK,
@@ -20,6 +20,15 @@ import {
   type ResultadoCambioGrupoM3,
   type RolExternoM1,
 } from '../types/m3.types.ts'
+
+export const MODO_DEMO_OFFLINE_M3 = import.meta.env.VITE_M3_DEMO_OFFLINE === 'true'
+
+export const CATALOGOS_INICIALES_M3: CatalogosConfiguracionM3 = {
+  niveles: [],
+  categorias: [],
+  sedes: [],
+  diasDisponibles: [],
+}
 
 let gruposMemoriaLocal: GrupoConfiguradoM3[] = [...GRUPOS_M3_FALLBACK]
 let notificacionesMemoriaLocal: RegistroNotificacionM1[] = [
@@ -96,6 +105,20 @@ let eventosGlobalesMemoriaLocal: EventoCalendarioM3[] = [
   },
 ]
 
+function permitirFallbackDemoOffline(error: unknown): void {
+  const errorDeConexion =
+    error instanceof ErrorApi &&
+    (error.estado === 0 ||
+      (error.estado === 502 && error.message === 'Ocurrió un error inesperado. Intenta de nuevo.'))
+
+  if (
+    !MODO_DEMO_OFFLINE_M3 ||
+    !errorDeConexion
+  ) {
+    throw error
+  }
+}
+
 function recalcularGrupoLocal(
   ocupados: number,
   aforoMax: number,
@@ -123,7 +146,8 @@ export async function listarGruposM3(): Promise<GrupoConfiguradoM3[]> {
     const lista = await pedir<GrupoConfiguradoM3[]>('/v1/grupos')
     gruposMemoriaLocal = lista
     return lista
-  } catch {
+  } catch (error) {
+    permitirFallbackDemoOffline(error)
     return gruposMemoriaLocal
   }
 }
@@ -131,7 +155,8 @@ export async function listarGruposM3(): Promise<GrupoConfiguradoM3[]> {
 export async function obtenerCatalogosGruposM3(): Promise<CatalogosConfiguracionM3> {
   try {
     return await pedir<CatalogosConfiguracionM3>('/v1/grupos/catalogos')
-  } catch {
+  } catch (error) {
+    permitirFallbackDemoOffline(error)
     return CATALOGOS_M3_FALLBACK
   }
 }
@@ -145,9 +170,7 @@ export async function crearGrupoM3(payload: CrearGrupoM3Payload): Promise<GrupoC
     gruposMemoriaLocal = [...gruposMemoriaLocal, creado]
     return creado
   } catch (error) {
-    if (error instanceof Error && error.message && !error.message.includes('No hay conexión')) {
-      throw error
-    }
+    permitirFallbackDemoOffline(error)
     const nivel =
       CATALOGOS_M3_FALLBACK.niveles.find((n) => n.nivelId === payload.nivelId) ??
       CATALOGOS_M3_FALLBACK.niveles[0]
@@ -209,9 +232,7 @@ export async function actualizarGrupoM3(
       cuerpo: payload,
     })
   } catch (error) {
-    if (error instanceof Error && error.message && !error.message.includes('No hay conexión')) {
-      throw error
-    }
+    permitirFallbackDemoOffline(error)
     const existente = gruposMemoriaLocal.find((g) => g.grupoId === grupoId)
     if (!existente) throw new Error('El grupo no existe.')
     const sede =
@@ -264,7 +285,8 @@ export async function cambiarEstadoGrupoM3(
       metodo: 'PATCH',
       cuerpo: { activo },
     })
-  } catch {
+  } catch (error) {
+    permitirFallbackDemoOffline(error)
     gruposMemoriaLocal = gruposMemoriaLocal.map((g) => {
       if (g.grupoId !== grupoId) return g
       const metricas = recalcularGrupoLocal(g.ocupados, g.aforoMax, activo)
@@ -282,9 +304,7 @@ export async function inscribirEnGrupoM3(grupoId: string): Promise<GrupoConfigur
       metodo: 'POST',
     })
   } catch (error) {
-    if (error instanceof Error && error.message && !error.message.includes('No hay conexión')) {
-      throw error
-    }
+    permitirFallbackDemoOffline(error)
     const grupo = gruposMemoriaLocal.find((g) => g.grupoId === grupoId)
     if (!grupo) throw new Error('El grupo no existe.')
     if (grupo.ocupados >= grupo.aforoMax) {
@@ -371,7 +391,8 @@ export async function listarProfesoresConDisponibilidadM3(
     return await pedir<EvaluacionDisponibilidadProfesorM3[]>('/v1/profesores', {
       consulta: { grupoId },
     })
-  } catch {
+  } catch (error) {
+    permitirFallbackDemoOffline(error)
     const grupo = gruposMemoriaLocal.find((g) => g.grupoId === grupoId)
     return PROFESORES_BASE_FALLBACK.map((p) => {
       const detalleConflicto = grupoId ? evaluarConflictoLocal(grupoId, p.profesorId) : null
@@ -400,7 +421,8 @@ export async function obtenerGruposPorProfesorM3(
 ): Promise<GrupoAsignadoProfesorM3[]> {
   try {
     return await pedir<GrupoAsignadoProfesorM3[]>(`/v1/profesores/${profesorId}/grupos`)
-  } catch {
+  } catch (error) {
+    permitirFallbackDemoOffline(error)
     return obtenerGruposLocalPorProfesor(profesorId)
   }
 }
@@ -419,9 +441,7 @@ export async function asignarProfesoresAGrupoM3(
     )
     return actualizado
   } catch (error) {
-    if (error instanceof Error && error.message && !error.message.includes('No hay conexión')) {
-      throw error
-    }
+    permitirFallbackDemoOffline(error)
     const grupo = gruposMemoriaLocal.find((g) => g.grupoId === grupoId)
     if (!grupo) throw new Error('Grupo no encontrado.')
     for (const pid of profesoresIds) {
@@ -467,9 +487,7 @@ export async function quitarProfesorDeGrupoM3(
     )
     return actualizado
   } catch (error) {
-    if (error instanceof Error && error.message && !error.message.includes('No hay conexión')) {
-      throw error
-    }
+    permitirFallbackDemoOffline(error)
     const grupo = gruposMemoriaLocal.find((g) => g.grupoId === grupoId)
     if (!grupo) throw new Error('Grupo no encontrado.')
     const asignados = (grupo.profesoresAsignados ?? []).filter((a) => a.profesorId !== profesorId)
@@ -506,7 +524,8 @@ export async function listarHorariosM3(filtros?: {
         incluirCancelados: filtros?.incluirCancelados ? 'true' : undefined,
       },
     })
-  } catch {
+  } catch (error) {
+    permitirFallbackDemoOffline(error)
     const lista: HorarioGrupoM3[] = []
     for (const g of gruposMemoriaLocal) {
       if (filtros?.grupoId && g.grupoId !== filtros.grupoId) continue
@@ -534,7 +553,8 @@ export async function listarHorariosM3(filtros?: {
 export async function listarNotificacionesHorariosM3(): Promise<RegistroNotificacionM1[]> {
   try {
     return await pedir<RegistroNotificacionM1[]>('/v1/horarios/notificaciones')
-  } catch {
+  } catch (error) {
+    permitirFallbackDemoOffline(error)
     return notificacionesMemoriaLocal
   }
 }
@@ -606,9 +626,7 @@ export async function crearHorarioM3(payload: {
       },
     })
   } catch (error) {
-    if (error instanceof Error && error.message && !error.message.includes('No hay conexión')) {
-      throw error
-    }
+    permitirFallbackDemoOffline(error)
     const grupo = gruposMemoriaLocal.find((g) => g.grupoId === payload.grupoId)
     if (!grupo) throw new Error('Grupo no encontrado.')
     const sede =
@@ -668,9 +686,7 @@ export async function actualizarHorarioM3(
       },
     })
   } catch (error) {
-    if (error instanceof Error && error.message && !error.message.includes('No hay conexión')) {
-      throw error
-    }
+    permitirFallbackDemoOffline(error)
     let grupoActual: GrupoConfiguradoM3 | undefined
     let horarioActual: HorarioGrupoM3 | undefined
     for (const g of gruposMemoriaLocal) {
@@ -736,9 +752,7 @@ export async function anularHorarioM3(
       cuerpo: { motivo },
     })
   } catch (error) {
-    if (error instanceof Error && error.message && !error.message.includes('No hay conexión')) {
-      throw error
-    }
+    permitirFallbackDemoOffline(error)
     let grupoActual: GrupoConfiguradoM3 | undefined
     let horarioActual: HorarioGrupoM3 | undefined
     for (const g of gruposMemoriaLocal) {
@@ -923,7 +937,8 @@ export async function obtenerContextoAutogestionM3(
         acudienteId,
       },
     })
-  } catch {
+  } catch (error) {
+    permitirFallbackDemoOffline(error)
     const info = DATOS_ESTUDIANTES_FALLBACK[estudianteId] ?? DATOS_ESTUDIANTES_FALLBACK['EST-01']
     const insc = inscripcionesMemoriaLocal.find(
       (i) => i.estudianteId === estudianteId && i.estado === 'ACTIVO',
@@ -982,9 +997,7 @@ export async function inscribirOCambiarGrupoM3(payload: {
       cuerpo: payload,
     })
   } catch (error) {
-    if (error instanceof Error && error.message && !error.message.includes('No hay conexión')) {
-      throw error
-    }
+    permitirFallbackDemoOffline(error)
     const contexto = await obtenerContextoAutogestionM3(
       payload.estudianteId,
       payload.actorRol,
@@ -1048,7 +1061,8 @@ export async function obtenerEstudiantesDeGrupoM3(
 ): Promise<InscripcionEstudianteGrupoM3[]> {
   try {
     return await pedir<InscripcionEstudianteGrupoM3[]>(`/v1/grupos/${grupoId}/estudiantes`)
-  } catch {
+  } catch (error) {
+    permitirFallbackDemoOffline(error)
     return inscripcionesMemoriaLocal.filter((i) => i.grupoId === grupoId)
   }
 }
@@ -1124,7 +1138,8 @@ export interface PerfilAutogestionResumenM3 {
 export async function listarPerfilesAutogestionM3(): Promise<PerfilAutogestionResumenM3[]> {
   try {
     return await pedir<PerfilAutogestionResumenM3[]>('/v1/grupos/autogestion/perfiles')
-  } catch {
+  } catch (error) {
+    permitirFallbackDemoOffline(error)
     return []
   }
 }
@@ -1144,7 +1159,8 @@ export async function obtenerCalendarioConsolidadoM3(
         grupoId: filtros?.grupoId || undefined,
       },
     })
-  } catch {
+  } catch (error) {
+    permitirFallbackDemoOffline(error)
     const sesion =
       (tokenSesion ? SESIONES_MOCK_LOCAL[tokenSesion] : undefined) ??
       SESIONES_MOCK_LOCAL['mock-jwt-admin']
@@ -1259,9 +1275,7 @@ export async function crearEventoGlobalM3(
       cuerpo: payload,
     })
   } catch (error) {
-    if (error instanceof Error && error.message && !error.message.includes('No hay conexión')) {
-      throw error
-    }
+    permitirFallbackDemoOffline(error)
     const sesion =
       (tokenSesion ? SESIONES_MOCK_LOCAL[tokenSesion] : undefined) ??
       SESIONES_MOCK_LOCAL['mock-jwt-admin']
@@ -1307,9 +1321,7 @@ export async function actualizarEventoGlobalM3(
       cuerpo: payload,
     })
   } catch (error) {
-    if (error instanceof Error && error.message && !error.message.includes('No hay conexión')) {
-      throw error
-    }
+    permitirFallbackDemoOffline(error)
     const ev = eventosGlobalesMemoriaLocal.find((e) => e.eventoId === eventoId)
     if (!ev) throw new Error('Evento global no encontrado.')
     if (payload.titulo) ev.titulo = payload.titulo.trim()
@@ -1331,9 +1343,7 @@ export async function anularEventoGlobalM3(
       consulta: tokenSesion ? { token: tokenSesion } : undefined,
     })
   } catch (error) {
-    if (error instanceof Error && error.message && !error.message.includes('No hay conexión')) {
-      throw error
-    }
+    permitirFallbackDemoOffline(error)
     const ev = eventosGlobalesMemoriaLocal.find((e) => e.eventoId === eventoId)
     if (!ev) throw new Error('Evento global no encontrado.')
     ev.estado = 'ANULADO'

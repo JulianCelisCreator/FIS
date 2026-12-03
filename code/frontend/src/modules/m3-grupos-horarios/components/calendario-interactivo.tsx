@@ -101,19 +101,36 @@ export function CalendarioInteractivo() {
   const tokenEfectivo = sesionRealM1 ? undefined : tokenSesion
 
   useEffect(() => {
+    let activo = true
     obtenerCalendarioConsolidadoM3(tokenEfectivo, {
       tipo: filtroTipo || undefined,
-    }).then((respuesta) => {
-      setDatosCalendario(respuesta)
-      const torneo =
-        respuesta.eventos.find((e) => e.tipo === 'COMPETENCIA') ?? respuesta.eventos[0] ?? null
-      setEventoDetalle((actual) => {
-        if (actual && respuesta.eventos.some((e) => e.eventoId === actual.eventoId)) {
-          return respuesta.eventos.find((e) => e.eventoId === actual.eventoId) ?? torneo
-        }
-        return torneo
-      })
     })
+      .then((respuesta) => {
+        if (!activo) return
+        setAviso(null)
+        setDatosCalendario(respuesta)
+        const torneo =
+          respuesta.eventos.find((e) => e.tipo === 'COMPETENCIA') ?? respuesta.eventos[0] ?? null
+        setEventoDetalle((actual) => {
+          if (actual && respuesta.eventos.some((e) => e.eventoId === actual.eventoId)) {
+            return respuesta.eventos.find((e) => e.eventoId === actual.eventoId) ?? torneo
+          }
+          return torneo
+        })
+      })
+      .catch((error: unknown) => {
+        if (!activo) return
+        setDatosCalendario(null)
+        setEventoDetalle(null)
+        setAviso({
+          tono: 'error',
+          titulo: 'No se pudo cargar el calendario',
+          texto: error instanceof Error ? error.message : 'Intenta de nuevo más tarde.',
+        })
+      })
+    return () => {
+      activo = false
+    }
   }, [tokenEfectivo, filtroTipo])
 
   const esAdmin = sesionRealM1

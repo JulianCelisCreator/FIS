@@ -56,13 +56,23 @@ export function AsignacionProfesores() {
 
   useEffect(() => {
     let activo = true
-    listarGruposM3().then((lista) => {
-      if (!activo) return
-      setGrupos(lista)
-      if (lista.length > 0 && !lista.some((g) => g.grupoId === grupoIdSeleccionado)) {
-        setGrupoIdSeleccionado(lista[0].grupoId)
-      }
-    })
+    listarGruposM3()
+      .then((lista) => {
+        if (!activo) return
+        setGrupos(lista)
+        if (lista.length > 0 && !lista.some((g) => g.grupoId === grupoIdSeleccionado)) {
+          setGrupoIdSeleccionado(lista[0].grupoId)
+        }
+      })
+      .catch((error: unknown) => {
+        if (!activo) return
+        setGrupos([])
+        setAviso({
+          tono: 'error',
+          titulo: 'No se pudieron cargar los grupos',
+          texto: error instanceof Error ? error.message : 'Intenta de nuevo más tarde.',
+        })
+      })
     return () => {
       activo = false
     }
@@ -70,11 +80,21 @@ export function AsignacionProfesores() {
 
   useEffect(() => {
     let activo = true
-    listarProfesoresConDisponibilidadM3(grupoIdSeleccionado).then((lista) => {
-      if (!activo) return
-      setProfesores(lista)
-      setSeleccionadosIds([])
-    })
+    listarProfesoresConDisponibilidadM3(grupoIdSeleccionado)
+      .then((lista) => {
+        if (!activo) return
+        setProfesores(lista)
+        setSeleccionadosIds([])
+      })
+      .catch((error: unknown) => {
+        if (!activo) return
+        setProfesores([])
+        setAviso({
+          tono: 'error',
+          titulo: 'No se pudo consultar la disponibilidad',
+          texto: error instanceof Error ? error.message : 'Intenta de nuevo más tarde.',
+        })
+      })
     return () => {
       activo = false
     }
@@ -83,10 +103,20 @@ export function AsignacionProfesores() {
   useEffect(() => {
     let activo = true
     if (!profesorPerfilId) return
-    obtenerGruposPorProfesorM3(profesorPerfilId).then((gruposAsignados) => {
-      if (!activo) return
-      setAgendaProfesor(gruposAsignados)
-    })
+    obtenerGruposPorProfesorM3(profesorPerfilId)
+      .then((gruposAsignados) => {
+        if (!activo) return
+        setAgendaProfesor(gruposAsignados)
+      })
+      .catch((error: unknown) => {
+        if (!activo) return
+        setAgendaProfesor([])
+        setAviso({
+          tono: 'error',
+          titulo: 'No se pudo cargar la agenda del profesor',
+          texto: error instanceof Error ? error.message : 'Intenta de nuevo más tarde.',
+        })
+      })
     return () => {
       activo = false
     }

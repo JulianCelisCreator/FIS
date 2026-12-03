@@ -520,6 +520,43 @@ export class GruposRepository {
     }
   }
 
+  async asignarProfesoresAtomico(
+    grupoId: string,
+    profesores: Pick<ProfesorAsignadoGrupo, 'profesorId' | 'rolDocente'>[],
+  ): Promise<boolean> {
+    if (
+      !this.baseDatos ||
+      !esIdNumerico(grupoId) ||
+      profesores.some((profesor) => !esIdNumerico(profesor.profesorId))
+    ) {
+      return false;
+    }
+
+    try {
+      await this.baseDatos.transaccion(async (tx) => {
+        for (const profesor of profesores) {
+          await tx.query(
+            `INSERT INTO grupo_profesor (grupo_id, profesor_id, es_titular)
+             VALUES ($1, $2, $3)
+             ON CONFLICT (grupo_id, profesor_id) WHERE desasignado_en IS NULL
+             DO UPDATE SET es_titular = EXCLUDED.es_titular`,
+            [
+              Number(grupoId),
+              Number(profesor.profesorId),
+              profesor.rolDocente === 'TITULAR',
+            ],
+          );
+        }
+      });
+      return true;
+    } catch (error) {
+      this.logger.warn(
+        `[GruposRepository] Error al asignar profesores al grupo ${grupoId}: ${(error as Error).message}`,
+      );
+      return false;
+    }
+  }
+
   async desasignarProfesor(
     grupoId: string,
     profesorId: string,

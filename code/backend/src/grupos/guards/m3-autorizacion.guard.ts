@@ -26,9 +26,10 @@ import { BaseDatosService } from '../../common/database/base-datos.service.js';
  * - Si llega la cookie real httpOnly `velora_sesion` de M1, valida sesión activa
  *   en PostgreSQL (`sesion` + `usuario` + `rol_permiso`) y exige los permisos
  *   declarados con `@RequierePermiso(...)`.
- * - Si NO llega cookie y `M3_ESTRICTA_AUTENTICACION=true`, exige autenticación (401).
- * - Sin cookie en entorno de desarrollo/demo/pruebas sin sesión M1, permite operar
- *   para no romper los contratos externos ni las pantallas directas de demostración.
+ * - Si NO llega cookie, exige autenticación cuando hay persistencia configurada
+ *   o `M3_ESTRICTA_AUTENTICACION=true`.
+ * - El acceso anónimo de demo solo se permite sin persistencia o con la opción
+ *   explícita `M3_ESTRICTA_AUTENTICACION=false`.
  */
 @Injectable()
 export class M3AutorizacionGuard implements CanActivate {
@@ -49,10 +50,13 @@ export class M3AutorizacionGuard implements CanActivate {
       .switchToHttp()
       .getRequest<SolicitudAutenticada>();
     const tokenCookie = leerCookie(solicitud.headers.cookie, COOKIE_SESION);
-    const modoEstricto = process.env.M3_ESTRICTA_AUTENTICACION === 'true';
+    const autenticacionEstricta =
+      process.env.M3_ESTRICTA_AUTENTICACION === 'true' ||
+      (this.baseDatos !== undefined &&
+        process.env.M3_ESTRICTA_AUTENTICACION !== 'false');
 
     if (!tokenCookie) {
-      if (modoEstricto) {
+      if (autenticacionEstricta) {
         throw new UnauthorizedException(
           'Tu sesión no es válida o ya terminó. Ingresa de nuevo.',
         );
@@ -133,7 +137,7 @@ export class M3AutorizacionGuard implements CanActivate {
       this.logger.warn(
         `[M3AutorizacionGuard] Omitiendo validación de BD por error de conexión: ${(error as Error).message}`,
       );
-      return !modoEstricto;
+      return !autenticacionEstricta;
     }
   }
 }

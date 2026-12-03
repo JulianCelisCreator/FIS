@@ -122,6 +122,37 @@ describe('GruposRepository (persistencia real PostgreSQL de M3)', () => {
       ['Velocidad Elite', 1, 4, 3, 4, 15],
     );
   });
+
+  it('asigna varios profesores en una sola transacción', async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [], rowCount: 1 });
+    const transaccion = vi.fn(
+      async (trabajo: (cliente: { query: typeof query }) => Promise<void>) =>
+        trabajo({ query }),
+    );
+    const repo = new GruposRepository({
+      transaccion,
+    } as unknown as BaseDatosService);
+
+    await expect(
+      repo.asignarProfesoresAtomico('5', [
+        { profesorId: '15', rolDocente: 'TITULAR' },
+        { profesorId: '16', rolDocente: 'ASISTENTE' },
+      ]),
+    ).resolves.toBe(true);
+
+    expect(transaccion).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('INSERT INTO grupo_profesor'),
+      [5, 15, true],
+    );
+    expect(query).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining('INSERT INTO grupo_profesor'),
+      [5, 16, false],
+    );
+  });
 });
 
 describe('M3AutorizacionGuard (sesión real M1 + permisos M3)', () => {
@@ -200,5 +231,41 @@ describe('M3AutorizacionGuard (sesión real M1 + permisos M3)', () => {
     await expect(
       guard.canActivate(crearContexto(`${COOKIE_SESION}=token-expirado`)),
     ).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('exige sesión por defecto cuando PostgreSQL está configurado', async () => {
+    vi.stubEnv('M3_ESTRICTA_AUTENTICACION', '');
+    const reflector = {
+      getAllAndOverride: vi.fn().mockReturnValue([PermisoM3.GRUPO_GESTIONAR]),
+    } as unknown as Reflector;
+    const guard = new M3AutorizacionGuard(
+      reflector,
+      { consultar: vi.fn() } as unknown as BaseDatosService,
+    );
+
+    try {
+      await expect(guard.canActivate(crearContexto())).rejects.toThrow(
+        UnauthorizedException,
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('permite acceso anónimo de demo solo cuando se desactiva explícitamente la autenticación estricta', async () => {
+    vi.stubEnv('M3_ESTRICTA_AUTENTICACION', 'false');
+    const reflector = {
+      getAllAndOverride: vi.fn().mockReturnValue([PermisoM3.GRUPO_GESTIONAR]),
+    } as unknown as Reflector;
+    const guard = new M3AutorizacionGuard(
+      reflector,
+      { consultar: vi.fn() } as unknown as BaseDatosService,
+    );
+
+    try {
+      await expect(guard.canActivate(crearContexto())).resolves.toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

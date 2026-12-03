@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Inject,
+  InternalServerErrorException,
   Injectable,
   NotFoundException,
   Optional,
@@ -66,6 +67,10 @@ const DIAS_VALIDOS: DiaSemana[] = [
   'Sabado',
   'Domingo',
 ];
+
+function esIdPostgres(valor: string | null | undefined): boolean {
+  return valor !== null && valor !== undefined && /^\d+$/.test(valor.trim());
+}
 
 const FECHAS_OCTUBRE_POR_DIA: Record<DiaSemana, string[]> = {
   Lunes: ['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26'],
@@ -704,13 +709,13 @@ export class GruposService {
       this.repo.cargarEventosGlobales(),
     ]);
 
-    if (gruposBd && gruposBd.length > 0) {
+    if (gruposBd) {
       this.grupos = gruposBd;
     }
-    if (inscripcionesBd && inscripcionesBd.length > 0) {
+    if (inscripcionesBd) {
       this.inscripcionesEstudiantes = inscripcionesBd;
     }
-    if (eventosBd && eventosBd.length > 0) {
+    if (eventosBd) {
       this.eventosGlobalesClub = eventosBd;
     }
   }
@@ -825,6 +830,12 @@ export class GruposService {
       frecuenciaSemanal: dias.length,
       cupoMaximo: aforoMax,
     });
+
+    if (this.repo?.disponible && esIdPostgres(sede.sedeId) && !idPersistido) {
+      throw new InternalServerErrorException(
+        'No fue posible guardar el grupo en PostgreSQL. No se creó el grupo.',
+      );
+    }
 
     const consecutivo = String(this.grupos.length + 1).padStart(2, '0');
     const nuevoGrupo = this.construirGrupo({
@@ -1141,6 +1152,7 @@ export class GruposService {
     grupoId: string,
     dto: AsignarProfesorDto,
   ): Promise<Grupo> {
+    await this.sincronizarDesdeBdSiAplica();
     const grupo = this.findOne(grupoId);
 
     const profesoresActivos = await this.puertoM1.listarProfesoresActivos();
@@ -1162,6 +1174,19 @@ export class GruposService {
     const rolDocente: RolDocenteGrupo =
       dto.rolDocente ??
       (grupo.profesoresAsignados.length === 0 ? 'TITULAR' : 'ASISTENTE');
+
+    if (this.repo?.disponible && esIdPostgres(grupo.grupoId)) {
+      const persistido = await this.repo.asignarProfesor(
+        grupo.grupoId,
+        dto.profesorId,
+        rolDocente,
+      );
+      if (!persistido) {
+        throw new InternalServerErrorException(
+          'No fue posible guardar la asignación del profesor en PostgreSQL.',
+        );
+      }
+    }
 
     const yaExiste = grupo.profesoresAsignados.find(
       (p) => p.profesorId === dto.profesorId,
@@ -1185,7 +1210,6 @@ export class GruposService {
       });
     }
 
-    await this.repo?.asignarProfesor(grupo.grupoId, dto.profesorId, rolDocente);
     return this.sincronizarMetricas(grupo);
   }
 
@@ -1219,6 +1243,10 @@ export class GruposService {
       }
     }
 
+    const asignacionesNuevas: ProfesorAsignadoGrupo[] = [];
+    let tieneTitular = grupo.profesoresAsignados.some(
+      (p) => p.rolDocente === 'TITULAR',
+    );
     for (const profesorId of dto.profesoresIds) {
       const profM1 = profesoresActivos.find(
         (p) => p.profesorId === profesorId,
@@ -1227,25 +1255,35 @@ export class GruposService {
         (p) => p.profesorId === profesorId,
       );
       if (!yaAsignado) {
-        const tieneTitular = grupo.profesoresAsignados.some(
-          (p) => p.rolDocente === 'TITULAR',
-        );
         const rolAsignado =
           dto.rolDocente ?? (tieneTitular ? 'ASISTENTE' : 'TITULAR');
-        grupo.profesoresAsignados.push({
+        asignacionesNuevas.push({
           profesorId: profM1.profesorId,
           nombreCompleto: profM1.nombreCompleto,
           rolDocente: rolAsignado,
           fechaAsignacion: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
         });
-        await this.repo?.asignarProfesor(
-          grupo.grupoId,
-          profM1.profesorId,
-          rolAsignado,
+        if (rolAsignado === 'TITULAR') tieneTitular = true;
+      }
+    }
+
+    if (
+      this.repo?.disponible &&
+      esIdPostgres(grupo.grupoId) &&
+      asignacionesNuevas.length > 0
+    ) {
+      const persistido = await this.repo.asignarProfesoresAtomico(
+        grupo.grupoId,
+        asignacionesNuevas,
+      );
+      if (!persistido) {
+        throw new InternalServerErrorException(
+          'No fue posible guardar las asignaciones de profesores en PostgreSQL.',
         );
       }
     }
 
+    grupo.profesoresAsignados.push(...asignacionesNuevas);
     return this.sincronizarMetricas(grupo);
   }
 
@@ -1264,6 +1302,18 @@ export class GruposService {
       );
     }
 
+    if (this.repo?.disponible && esIdPostgres(grupo.grupoId)) {
+      const persistido = await this.repo.desasignarProfesor(
+        grupo.grupoId,
+        profesorId,
+      );
+      if (!persistido) {
+        throw new InternalServerErrorException(
+          'No fue posible guardar la desasignación del profesor en PostgreSQL.',
+        );
+      }
+    }
+
     grupo.profesoresAsignados = grupo.profesoresAsignados.filter(
       (p) => p.profesorId !== profesorId,
     );
@@ -1275,7 +1325,6 @@ export class GruposService {
       grupo.profesoresAsignados[0].rolDocente = 'TITULAR';
     }
 
-    await this.repo?.desasignarProfesor(grupo.grupoId, profesorId);
     return this.sincronizarMetricas(grupo);
   }
 
@@ -1848,6 +1897,19 @@ export class GruposService {
       );
     }
 
+    if (this.repo?.disponible && esIdPostgres(grupoDestino.grupoId)) {
+      const persistido = await this.repo.cambiarGrupoPatinadorAtomico({
+        patinadorId: dto.estudianteId,
+        grupoDestinoId: grupoDestino.grupoId,
+        solicitadoPor: dto.acudienteId ?? dto.estudianteId,
+      });
+      if (!persistido) {
+        throw new InternalServerErrorException(
+          'No fue posible guardar la matrícula del patinador en PostgreSQL.',
+        );
+      }
+    }
+
     let grupoAnterior: Grupo | null = null;
     if (inscripcionAnterior) {
       inscripcionAnterior.estado = 'RETIRADO_CAMBIO';
@@ -1865,12 +1927,6 @@ export class GruposService {
 
     grupoDestino.ocupados += 1;
     const grupoNuevoActualizado = this.sincronizarMetricas(grupoDestino);
-
-    await this.repo?.cambiarGrupoPatinadorAtomico({
-      patinadorId: dto.estudianteId,
-      grupoDestinoId: grupoNuevoActualizado.grupoId,
-      solicitadoPor: dto.acudienteId ?? dto.estudianteId,
-    });
 
     const nuevaInscripcion: InscripcionEstudianteGrupoM3 = {
       estudianteId: dto.estudianteId,

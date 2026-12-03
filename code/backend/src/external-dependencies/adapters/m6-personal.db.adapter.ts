@@ -106,7 +106,7 @@ export class M6PersonalDbAdapter implements IPuertoM6Personal {
       );
 
       if (!fila) {
-        return this.respaldoMock.obtenerDisponibilidadDocente(personalId);
+        return undefined;
       }
 
       return mapearFilaADisponibilidad(fila);
@@ -155,10 +155,6 @@ export class M6PersonalDbAdapter implements IPuertoM6Personal {
          WHERE p.cargo = 'PROFESOR'
          ORDER BY p.id`,
       );
-
-      if (filas.length === 0) {
-        return this.respaldoMock.listarDisponibilidadesDocentes();
-      }
 
       return filas.map(mapearFilaADisponibilidad);
     } catch (error) {
