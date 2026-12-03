@@ -26,14 +26,10 @@ import { AlmacenPolizas } from './utils/archivo-poliza.js';
 /** M1 · Usuarios y Acceso. */
 @Module({
   controllers: [
-    
     AccesoController,
-   
     CuentasController,
-   
     AutorizacionesController,
     MiCuentaController,
-  ,
     PolizasController,
     PolizaEscuelaController,
   ],
