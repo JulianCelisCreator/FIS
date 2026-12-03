@@ -8,6 +8,7 @@ DDL de la base de datos de la plataforma (PostgreSQL 17), común a todos los mó
 | `compose.yaml` | Contenedor de PostgreSQL que carga `schema.sql` al crearse. |
 | `datos-demo.sql` | Datos de demostración con los nombres de los wireframes (M1, M5; opcional, se cargan a mano). |
 | `m2-permisos.sql` | Permisos y asignaciones por rol del módulo M2 (ejecutar después de `schema.sql`). |
+| `m2-permisos-seguimiento.sql` | Permisos del seguimiento deportivo M2 (ejecutar después de `m2-permisos.sql`). |
 | `m4-permisos.sql` | Permisos y asignaciones por rol del módulo M4 (ejecutar después de `schema.sql`). |
 | `datos-demo-m6.sql` | Datos de demostración de M6 (personal, proveedores, inventario, ventas con devoluciones y préstamos). Requiere `datos-demo.sql`. |
 | `migraciones/` | Scripts para aplicar cambios de `schema.sql` a una base ya creada sin borrar datos (`psql … -f db/migraciones/<archivo>.sql`). Una base nueva no los necesita. La migración `2026-11-19-m6-foto-uniforme.sql` agrega la foto de inventario. `2026-11-19-m6-ventas-formato-actual.sql` actualiza el formato anterior de ventas solo si no existen ventas; de lo contrario, requiere conciliación manual. `2026-11-23-m5-reglas-del-cliente.sql` aplica las reglas de pago de la reunión con el cliente (día límite 5, recargos por mora, clase de valoración y cancelación por no pago). 
@@ -81,6 +82,16 @@ psql -h localhost -U patinaje -d patinaje -f db/m2-permisos.sql
 ```
 
 El script es idempotente y agrega permisos M2 para administrar patinadores y niveles, y para consultar el nivel propio o de perfiles vinculados.
+
+## Permisos del seguimiento deportivo M2
+
+Después de aplicar `m2-permisos.sql`, ejecutar una vez:
+
+```bash
+psql -h localhost -U patinaje -d patinaje -f db/m2-permisos-seguimiento.sql
+```
+
+El script es idempotente y agrega los permisos de categorías, asignaciones, evaluaciones, habilidades, observaciones e historial para los roles correspondientes.
 
 ## Convenciones
 

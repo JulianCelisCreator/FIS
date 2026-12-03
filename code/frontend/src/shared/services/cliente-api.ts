@@ -48,7 +48,7 @@ function mensajeDeError(cuerpo: unknown, estado: number): string {
 export async function pedir<T>(
   ruta: string,
   opciones: {
-    metodo?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+    metodo?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
     cuerpo?: unknown
     consulta?: Record<string, string | undefined>
   } = {},

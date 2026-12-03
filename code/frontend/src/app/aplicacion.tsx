@@ -26,6 +26,7 @@ import { NivelesPatinaje } from '../modules/m2-gestion-deportiva/components/nive
 import { PerfilesPatinador } from '../modules/m2-gestion-deportiva/components/perfiles-patinador.tsx'
 import { AsociacionPerfiles } from '../modules/m2-gestion-deportiva/components/asociacion-perfiles.tsx'
 import { PERMISOS_M2 } from '../modules/m2-gestion-deportiva/types/m2.types.ts'
+import { ConsultaNivelActual } from '../modules/m2-gestion-deportiva/components/consulta-nivel-actual.tsx'
 import { M4Modulo } from '../modules/m4-competencias-resultados/components/m4-modulo.tsx'
 import { PERMISOS_M4 } from '../modules/m4-competencias-resultados/types/m4.types.ts'
 import { ConfiguracionGrupos } from '../modules/m3-grupos-horarios/components/configuracion-grupos.tsx'
@@ -43,13 +44,24 @@ import { ReportesFinancieros } from '../modules/m6-reportes/components/reportes-
 import { PERMISOS_REPORTES } from '../modules/m6-reportes/types/reportes.types.ts'
 import { SeleccionCambioGrupo } from '../modules/m3-grupos-horarios/components/seleccion-cambio-grupo.tsx'
 import { CalendarioInteractivo } from '../modules/m3-grupos-horarios/components/calendario-interactivo.tsx'
+import { Categorias } from '../modules/m2-gestion-deportiva/components/categorias.tsx'
+import { AsignacionCategorias } from '../modules/m2-gestion-deportiva/components/asignacion-categorias.tsx'
+import { SeguimientoProfesor } from '../modules/m2-gestion-deportiva/components/seguimiento-profesor.tsx'
+import { MiProgreso } from '../modules/m2-gestion-deportiva/components/mi-progreso.tsx'
+import { PERMISOS_M2_SEGUIMIENTO } from '../modules/m2-gestion-deportiva/types/seguimiento.types.ts'
 import { MarcoAplicacion } from './marco-aplicacion.tsx'
 
 const PANTALLAS = [
+  { pagina: 'm2-categorias', texto: 'Niveles y categorías', grupo: 'Gestión deportiva', permiso: PERMISOS_M2_SEGUIMIENTO.categoriaConsultar },
+  { pagina: 'm2-asignaciones', texto: 'Asignaciones y propuestas', grupo: 'Gestión deportiva', permiso: PERMISOS_M2_SEGUIMIENTO.asignacionGestionar },
+  { pagina: 'm2-propuestas', texto: 'Propuestas de categoría', grupo: 'Gestión deportiva', permiso: PERMISOS_M2_SEGUIMIENTO.categoriaProponer },
+  { pagina: 'm2-seguimiento', texto: 'Seguimiento de entrenamiento', grupo: 'Gestión deportiva', permiso: PERMISOS_M2_SEGUIMIENTO.entrenamientoConsultar },
+  { pagina: 'm2-progreso', texto: 'Mi progreso deportivo', grupo: 'Gestión deportiva', permiso: PERMISOS_M2_SEGUIMIENTO.categoriaActualConsultar },
   { pagina: 'panel', texto: 'Panel general', grupo: 'Administración', permiso: PERMISOS_PANEL.panelConsultar },
   { pagina: 'm2-niveles', texto: 'Niveles de patinaje', grupo: 'Gestión deportiva', permiso: PERMISOS_M2.nivelGestionar },
   { pagina: 'm2-perfiles-patinador', texto: 'Perfiles de patinador', grupo: 'Gestión deportiva', permiso: PERMISOS_M2.patinadorGestionar },
   { pagina: 'm2-asociaciones', texto: 'Asociar acudientes', grupo: 'Gestión deportiva', permiso: PERMISOS_M2.acudienteGestionar },
+  { pagina: 'm2-nivel-actual', texto: 'Consultar nivel actual', grupo: 'Gestión deportiva', permiso: PERMISOS_M2.nivelConsultar },
   { pagina: 'm4', texto: 'Competencias y resultados', grupo: 'Competencias y resultados', permiso: PERMISOS_M4.consultar },
   { pagina: 'planes', texto: 'Planes y tarifas', grupo: 'Planes y pagos', permiso: PERMISOS_M5.planGestionar },
   { pagina: 'asignar-plan', texto: 'Asignar o cambiar plan', grupo: 'Planes y pagos', permiso: PERMISOS_M5.planAsignar },
@@ -92,7 +104,7 @@ const PANTALLA_FAMILIA = { pagina: 'familia-menor', texto: 'Familia del menor' }
 
 const PESTANAS_PAGO: PestanaPago[] = ['cobro', 'sesion', 'valoracion', 'matricula']
 
-/** Aplicación interna con las pantallas de M1, M5 y M6 habilitadas por rol. */
+/** Aplicación interna con pantallas habilitadas por rol para los módulos M1 a M6. */
 export function Aplicacion() {
   const { sesion, cargando, tienePermiso, tieneRol } = useSesion()
   const { pagina, parametros } = useRuta()
@@ -206,6 +218,7 @@ export function Aplicacion() {
     { grupo: 'Grupos y horarios', enlaces: gruposHorarios },
     ...[
       'Competencias y resultados',
+      'Gestión deportiva',
       'Planes y pagos',
       'Uniformes',
       'Administración',
@@ -277,6 +290,16 @@ export function Aplicacion() {
     contenido = <PerfilesPatinador key={sesion.id} />
   } else if (actual === 'm2-asociaciones') {
     contenido = <AsociacionPerfiles key={sesion.id} />
+  } else if (actual === 'm2-nivel-actual') {
+    contenido = <ConsultaNivelActual key={sesion.id} />
+  } else if (actual === 'm2-categorias') {
+    contenido = <Categorias key={sesion.id} />
+  } else if (actual === 'm2-asignaciones' || actual === 'm2-propuestas') {
+    contenido = <AsignacionCategorias key={sesion.id} />
+  } else if (actual === 'm2-seguimiento') {
+    contenido = <SeguimientoProfesor key={sesion.id} />
+  } else if (actual === 'm2-progreso') {
+    contenido = <MiProgreso key={sesion.id} />
   } else if (actual === 'planes') {
     contenido = <PlanesTarifas key={sesion.id} />
   } else if (actual === 'oferta-planes') {
