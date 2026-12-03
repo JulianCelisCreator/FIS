@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   Alerta,
   Campo,
@@ -6,8 +6,15 @@ import {
   ListaDatos,
 } from '../../../shared/ui/componentes.tsx'
 import { formatoFecha } from '../../../shared/utils/formato.ts'
-import { registrarPoliza } from '../services/polizas.service.ts'
-import type { DetallePoliza } from '../types/polizas.types.ts'
+import {
+  registrarPoliza,
+  registrarPolizaEscuela,
+} from '../services/polizas.service.ts'
+import type {
+  DatosRegistrarPoliza,
+  DetallePoliza,
+  DetallePolizaEscuela,
+} from '../types/polizas.types.ts'
 import {
   ACEPTAR_ARCHIVO_POLIZA,
   formatoTamanoArchivo,
@@ -15,23 +22,23 @@ import {
   validarDatosPoliza,
 } from '../utils/validar-poliza.ts'
 
-/**
- * Dialog/Form de HU-M1-10: datos de la póliza, dos DateInput (el fin con
- * min = inicio) y carga del documento. En móvil se abre como pantalla
- * completa (regla .vl-dialog--form de app.css).
- *
- * La carga de archivos es una brecha del design system (sección 6): se usa el
- * input nativo con los estilos de campo de la aplicación.
- */
-export function DialogoPoliza({
-  detalle,
-  alCerrar,
-  alRegistrar,
-}: {
-  detalle: DetallePoliza
+interface FormularioPolizaProps {
+  titulo: string
+  resumen: [string, ReactNode][]
+  reemplaza: boolean
+  aviso?: ReactNode
   alCerrar: () => void
-  alRegistrar: (detalle: DetallePoliza) => void
-}) {
+  alGuardar: (datos: DatosRegistrarPoliza) => Promise<void>
+}
+
+function FormularioPoliza({
+  titulo,
+  resumen,
+  reemplaza,
+  aviso,
+  alCerrar,
+  alGuardar,
+}: FormularioPolizaProps) {
   const [aseguradora, setAseguradora] = useState('')
   const [numeroPoliza, setNumeroPoliza] = useState('')
   const [vigenteDesde, setVigenteDesde] = useState('')
@@ -48,9 +55,7 @@ export function DialogoPoliza({
     vigenteHasta,
   })
   const motivoArchivo = validarArchivoPoliza(archivo)
-  // CA-05: un archivo inválido se rechaza al adjuntarlo, con su motivo.
   const errorArchivo = archivo ? motivoArchivo : intentado ? motivoArchivo : null
-  const reemplaza = detalle.polizaActual !== null
 
   const guardar = async () => {
     setIntentado(true)
@@ -60,14 +65,13 @@ export function DialogoPoliza({
     setEnviando(true)
     setError(null)
     try {
-      const actualizado = await registrarPoliza(detalle.id, {
+      await alGuardar({
         aseguradora,
         numeroPoliza,
         vigenteDesde,
         vigenteHasta,
         archivo,
       })
-      alRegistrar(actualizado)
     } catch (e) {
       setError(
         e instanceof Error
@@ -83,7 +87,7 @@ export function DialogoPoliza({
     <DialogoConfirmacion
       abierto
       variante="form"
-      titulo={reemplaza ? 'Reemplazar póliza' : 'Registrar póliza'}
+      titulo={titulo}
       textoConfirmar="Guardar póliza"
       ocupado={enviando}
       alConfirmar={() => void guardar()}
@@ -95,23 +99,15 @@ export function DialogoPoliza({
         </Alerta>
       )}
 
-      <ListaDatos
-        filas={[
-          ['Patinador', `${detalle.nombre} · ${detalle.edad} años`],
-          [
-            'Póliza actual',
-            detalle.polizaActual
-              ? `${detalle.polizaActual.aseguradora} ${detalle.polizaActual.numeroPoliza} · hasta ${formatoFecha(detalle.polizaActual.vigenteHasta)}`
-              : 'Sin póliza registrada',
-          ],
-        ]}
-      />
+      <ListaDatos filas={resumen} />
+
+      {aviso}
 
       {reemplaza && (
         <Alerta tono="info" titulo="Se conserva el historial">
           <p>
-            La póliza anterior no se borra: queda en el historial del patinador y la nueva
-            pasa a ser la póliza actual.
+            La póliza anterior no se borra: queda en el historial y la nueva pasa
+            a ser la póliza actual.
           </p>
         </Alerta>
       )}
@@ -212,5 +208,74 @@ export function DialogoPoliza({
         </p>
       )}
     </DialogoConfirmacion>
+  )
+}
+
+/** Dialog/Form de la póliza personal de un patinador (HU-M1-10). */
+export function DialogoPoliza({
+  detalle,
+  alCerrar,
+  alRegistrar,
+}: {
+  detalle: DetallePoliza
+  alCerrar: () => void
+  alRegistrar: (detalle: DetallePoliza) => void
+}) {
+  const reemplaza = detalle.polizaActual !== null
+  return (
+    <FormularioPoliza
+      titulo={reemplaza ? 'Reemplazar póliza' : 'Registrar póliza'}
+      resumen={[
+        ['Patinador', `${detalle.nombre} · ${detalle.edad} años`],
+        [
+          'Póliza actual',
+          detalle.polizaActual
+            ? `${detalle.polizaActual.aseguradora} ${detalle.polizaActual.numeroPoliza} · hasta ${formatoFecha(detalle.polizaActual.vigenteHasta)}`
+            : 'Sin póliza registrada',
+        ],
+      ]}
+      reemplaza={reemplaza}
+      alCerrar={alCerrar}
+      alGuardar={async (datos) => alRegistrar(await registrarPoliza(detalle.id, datos))}
+    />
+  )
+}
+
+/** Dialog/Form de la póliza global que cubre a toda la escuela (HU-M1-10). */
+export function DialogoPolizaEscuela({
+  detalle,
+  alCerrar,
+  alRegistrar,
+}: {
+  detalle: DetallePolizaEscuela
+  alCerrar: () => void
+  alRegistrar: (detalle: DetallePolizaEscuela) => void
+}) {
+  const reemplaza = detalle.polizaActual !== null
+  return (
+    <FormularioPoliza
+      titulo={reemplaza ? 'Reemplazar póliza de la escuela' : 'Registrar póliza de la escuela'}
+      resumen={[
+        ['Cobertura', 'Todos los estudiantes sin póliza personal vigente'],
+        [
+          'Póliza actual',
+          detalle.polizaActual
+            ? `${detalle.polizaActual.aseguradora} ${detalle.polizaActual.numeroPoliza} · hasta ${formatoFecha(detalle.polizaActual.vigenteHasta)}`
+            : 'Sin póliza registrada',
+        ],
+      ]}
+      reemplaza={reemplaza}
+      aviso={
+        <Alerta tono="info" titulo="Cobertura para toda la escuela">
+          <p>
+            Al guardar, la póliza cubre a todos los estudiantes que no tengan una
+            póliza personal vigente. El perfil de los menores se actualiza de
+            inmediato.
+          </p>
+        </Alerta>
+      }
+      alCerrar={alCerrar}
+      alGuardar={async (datos) => alRegistrar(await registrarPolizaEscuela(datos))}
+    />
   )
 }

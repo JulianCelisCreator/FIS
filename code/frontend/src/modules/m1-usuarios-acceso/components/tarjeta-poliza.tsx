@@ -5,12 +5,17 @@ import type { DetallePoliza, PolizaRegistrada } from '../types/polizas.types.ts'
 import { formatoTamanoArchivo } from '../utils/validar-poliza.ts'
 
 function estadoParaBadge(detalle: DetallePoliza, actual: PolizaRegistrada | null): string {
-  if (!detalle.esMenor && !actual) return 'no-aplica'
-  return (actual?.estado ?? 'PENDIENTE').toLowerCase()
+  if (actual) return actual.estado.toLowerCase()
+  if (detalle.coberturaEscuela) return 'vigente'
+  if (!detalle.esMenor) return 'no-aplica'
+  return 'pendiente'
 }
 
-function textoBoton(actual: PolizaRegistrada | null): string {
-  if (!actual) return 'Registrar póliza'
+function textoBoton(
+  actual: PolizaRegistrada | null,
+  cubiertoPorEscuela: boolean,
+): string {
+  if (!actual) return cubiertoPorEscuela ? 'Registrar póliza personal' : 'Registrar póliza'
   if (actual.estado === 'VENCIDA') return 'Renovar póliza'
   return 'Reemplazar póliza'
 }
@@ -28,6 +33,7 @@ export function TarjetaPoliza({
   alRegistrar: () => void
 }) {
   const actual = detalle.polizaActual
+  const cubiertoPorEscuela = actual === null && detalle.coberturaEscuela !== null
   const anteriores = detalle.historial.filter((poliza) => poliza.id !== actual?.id)
 
   return (
@@ -94,6 +100,22 @@ export function TarjetaPoliza({
             </Alerta>
           )}
         </>
+      ) : cubiertoPorEscuela && detalle.coberturaEscuela ? (
+        <>
+          <Alerta tono="info" titulo="Cubierto por la póliza de la escuela">
+            <p>
+              {detalle.coberturaEscuela.aseguradora}{' '}
+              {detalle.coberturaEscuela.numeroPoliza} · vigente hasta{' '}
+              {formatoFecha(detalle.coberturaEscuela.vigenteHasta)}.
+            </p>
+          </Alerta>
+          <ListaDatos
+            filas={[
+              ['Estado del requisito', 'Cubierto por la escuela'],
+              ['Póliza personal', 'No registrada'],
+            ]}
+          />
+        </>
       ) : (
         <>
           <p className="vl-text-body-sm">
@@ -115,7 +137,7 @@ export function TarjetaPoliza({
       {detalle.puedeRegistrar ? (
         <div className="m1-familia__accion">
           <button className="vl-button vl-button--primary" type="button" onClick={alRegistrar}>
-            {textoBoton(actual)}
+            {textoBoton(actual, cubiertoPorEscuela)}
           </button>
         </div>
       ) : detalle.esMenor ? (

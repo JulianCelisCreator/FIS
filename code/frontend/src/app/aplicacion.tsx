@@ -3,6 +3,7 @@ import { useSesion } from '../shared/sesion/use-sesion.ts'
 import { useRuta } from '../shared/utils/use-ruta.ts'
 import { FamiliaMenor } from '../modules/m1-usuarios-acceso/components/familia-menor.tsx'
 import { NuevaCuenta } from '../modules/m1-usuarios-acceso/components/nueva-cuenta.tsx'
+import { PolizaEscuela } from '../modules/m1-usuarios-acceso/components/poliza-escuela.tsx'
 import { Usuarios } from '../modules/m1-usuarios-acceso/components/usuarios.tsx'
 import { PantallaAcceso } from '../modules/m1-usuarios-acceso/components/pantalla-acceso.tsx'
 import { AsignarCambiarPlan } from '../modules/m5-planes-tarifas-pagos/components/asignar-cambiar-plan.tsx'
@@ -54,7 +55,10 @@ const PANTALLAS_M3_ADMIN = [
   { pagina: 'asignacion-profesores', texto: 'Asignación de profesores' },
 ]
 /** Pantallas que no van en el menú: se abren desde otra y resaltan a su pantalla de origen. */
-const SUBPANTALLAS_ADMINISTRADOR: Record<string, string> = { 'nueva-cuenta': 'usuarios' }
+const SUBPANTALLAS_ADMINISTRADOR: Record<string, string> = {
+  'nueva-cuenta': 'usuarios',
+  'poliza-escuela': 'panel',
+}
 
 /** HU-M1-09: el Administrador y el Acudiente consultan la autorización del menor. */
 const PANTALLA_FAMILIA = { pagina: 'familia-menor', texto: 'Familia del menor' }
@@ -116,7 +120,11 @@ export function Aplicacion() {
     })),
   ];
   
-  const actual = pagina || permitidas[0]?.pagina || '';
+  const inicio =
+    tieneRol('ADMINISTRADOR') && permitidas.some((pantalla) => pantalla.pagina === 'panel')
+      ? 'panel'
+      : permitidas[0]?.pagina
+  const actual = pagina || inicio || '';
   const navegacion = [
     {
       grupo: 'Usuarios',
@@ -202,6 +210,8 @@ export function Aplicacion() {
     contenido = <RegistroPersonal key={sesion.id} />
   } else if (actual === 'panel') {
     contenido = <PanelAdministrativo key={sesion.id} />
+  } else if (actual === 'poliza-escuela') {
+    contenido = <PolizaEscuela key={sesion.id} />
   } else if (actual === 'reportes') {
     contenido = <ReportesFinancieros key={sesion.id} />
   } else if (actual === 'asignar-plan') {

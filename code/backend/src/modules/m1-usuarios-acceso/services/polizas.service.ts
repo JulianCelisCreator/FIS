@@ -1,11 +1,18 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { AuditoriaRepository } from '../../../common/auditoria/auditoria.repository.js';
-import type { UsuarioAutenticado } from '../../../common/auth/usuario-autenticado.js';
-import { BaseDatosService } from '../../../common/database/base-datos.service.js';
+import {
+  Rol,
+  type UsuarioAutenticado,
+} from '../../../common/auth/usuario-autenticado.js';
+import {
+  BaseDatosService,
+  type Consultor,
+} from '../../../common/database/base-datos.service.js';
 import type { RegistrarPolizaDto } from '../dto/registrar-poliza.dto.js';
 import {
   AutorizacionesRepository,
@@ -13,6 +20,7 @@ import {
 } from '../repositories/autorizaciones.repository.js';
 import {
   PolizasRepository,
+  type PolizaEscuelaRegistrada,
   type PolizaRegistrada,
 } from '../repositories/polizas.repository.js';
 import {
@@ -27,6 +35,7 @@ import {
   MENSAJE_POLIZA_PATINADOR_INACTIVO,
   MENSAJE_POLIZA_SIN_ACUDIENTE,
   MENSAJE_POLIZA_SOLO_MENOR,
+  MENSAJE_SOLO_ADMIN_ESCUELA,
   validarConsultaPoliza,
   validarDatosPoliza,
   validarRegistroPoliza,
@@ -36,8 +45,16 @@ import {
 export interface DetallePoliza extends PatinadorConAutorizacion {
   polizaActual: PolizaRegistrada | null;
   historial: PolizaRegistrada[];
+  /** Póliza global vigente que cubre al patinador cuando no tiene una personal. */
+  coberturaEscuela: PolizaEscuelaRegistrada | null;
   puedeRegistrar: boolean;
   motivoNoRegistra: string | null;
+}
+
+/** Póliza global de la escuela: actual e historial de reemplazos. */
+export interface DetallePolizaEscuela {
+  polizaActual: PolizaEscuelaRegistrada | null;
+  historial: PolizaEscuelaRegistrada[];
 }
 
 export interface ArchivoDescargable {
@@ -77,11 +94,11 @@ export class PolizasService {
       patinadorId,
     );
     validarConsultaPoliza(usuario, patinador);
-    const historial = await this.polizas.listar(
-      this.baseDatos.consultor,
-      patinadorId,
-    );
-    return this.conAcciones(patinador, historial);
+    const [historial, coberturaEscuela] = await Promise.all([
+      this.polizas.listar(this.baseDatos.consultor, patinadorId),
+      this.coberturaEscuela(this.baseDatos.consultor),
+    ]);
+    return this.conAcciones(patinador, historial, coberturaEscuela);
   }
 
   /**
@@ -138,13 +155,16 @@ export class PolizasService {
           usuarioId: usuario.id,
         });
 
-        const historial = await this.polizas.listar(consultor, patinadorId);
+        const [historial, coberturaEscuela] = await Promise.all([
+          this.polizas.listar(consultor, patinadorId),
+          this.coberturaEscuela(consultor),
+        ]);
         const actualizado = await this.autorizaciones.obtenerDetalle(
           consultor,
           patinadorId,
         );
         if (!actualizado) throw new NotFoundException('El patinador no existe.');
-        return this.conAcciones(actualizado, historial);
+        return this.conAcciones(actualizado, historial, coberturaEscuela);
       });
     } catch (error) {
       if (estado.guardado) await this.almacen.eliminar(estado.guardado.clave);
@@ -197,9 +217,111 @@ export class PolizasService {
     };
   }
 
+  /** Póliza global vigente (o la más reciente) que cubre a toda la escuela. */
+  async detalleEscuela(
+    usuario: UsuarioAutenticado,
+  ): Promise<DetallePolizaEscuela> {
+    asegurarAdministrador(usuario);
+    const historial = await this.polizas.listarEscuela(
+      this.baseDatos.consultor,
+    );
+    return this.conAccionesEscuela(historial);
+  }
+
+  /**
+   * Registra o reemplaza la póliza global. Al quedar vigente, el estado de
+   * todos los estudiantes sin póliza personal se actualiza porque
+   * v_perfil_patinador la consulta directamente.
+   */
+  async registrarEscuela(
+    usuario: UsuarioAutenticado,
+    dto: RegistrarPolizaDto,
+    archivo: ArchivoSubido | undefined,
+  ): Promise<DetallePolizaEscuela> {
+    asegurarAdministrador(usuario);
+    validarArchivoPoliza(archivo);
+    const datos = validarDatosPoliza(dto);
+    const estado: { guardado: ArchivoGuardado | null } = { guardado: null };
+
+    try {
+      return await this.baseDatos.transaccion(async (consultor) => {
+        estado.guardado = await this.almacen.guardar(archivo);
+        const guardado = estado.guardado;
+
+        const polizaId = await this.polizas.crearEscuela(consultor, {
+          ...datos,
+          archivo: guardado,
+          registradoPor: usuario.id,
+        });
+
+        await this.auditoria.registrar(consultor, {
+          modulo: 'M1',
+          tabla: 'poliza_escuela',
+          registroId: polizaId,
+          accion: 'REGISTRAR_POLIZA_ESCUELA',
+          valorNuevo: {
+            aseguradora: datos.aseguradora,
+            numeroPoliza: datos.numeroPoliza,
+            vigenteDesde: datos.vigenteDesde,
+            vigenteHasta: datos.vigenteHasta,
+            archivo: {
+              nombre: guardado.nombre,
+              tipo: guardado.tipo,
+              tamano: guardado.tamano,
+            },
+          },
+          usuarioId: usuario.id,
+        });
+
+        const historial = await this.polizas.listarEscuela(consultor);
+        return this.conAccionesEscuela(historial);
+      });
+    } catch (error) {
+      if (estado.guardado) await this.almacen.eliminar(estado.guardado.clave);
+      throw error;
+    }
+  }
+
+  /** Descarga privada de la póliza global; solo el Administrador. */
+  async obtenerArchivoEscuela(
+    usuario: UsuarioAutenticado,
+    polizaId: number,
+  ): Promise<ArchivoDescargable> {
+    asegurarAdministrador(usuario);
+
+    const poliza = await this.polizas.obtenerArchivoEscuela(
+      this.baseDatos.consultor,
+      polizaId,
+    );
+    if (!poliza) throw new NotFoundException('La póliza no existe.');
+    if (!poliza.archivoUrl) {
+      throw new NotFoundException('La póliza no tiene un archivo adjunto.');
+    }
+
+    let contenido: Buffer;
+    try {
+      contenido = await this.almacen.leer(poliza.archivoUrl);
+    } catch {
+      throw new NotFoundException(
+        'No se encontró el archivo de la póliza. Vuelve a registrarla.',
+      );
+    }
+
+    return {
+      contenido,
+      tipo: poliza.archivoTipo ?? 'application/octet-stream',
+      nombre: nombreDescargaPoliza(
+        poliza.archivoNombre,
+        poliza.numeroPoliza,
+        poliza.archivoTipo ?? '',
+      ),
+    };
+  }
+
   private conAcciones(
     patinador: PatinadorConAutorizacion,
     historial: PolizaRegistrada[],
+    coberturaEscuela: PolizaEscuelaRegistrada | null,
   ): DetallePoliza {
     const motivoNoRegistra = motivoParaNoRegistrar(patinador);
     return {
@@ -208,9 +330,36 @@ export class PolizasService {
         historial.find((poliza) => poliza.estadoRevision !== 'RECHAZADA') ??
         null,
       historial,
+      coberturaEscuela,
       puedeRegistrar: motivoNoRegistra === null,
       motivoNoRegistra,
     };
+  }
+
+  private conAccionesEscuela(
+    historial: PolizaEscuelaRegistrada[],
+  ): DetallePolizaEscuela {
+    return {
+      polizaActual:
+        historial.find((poliza) => poliza.estado === 'VIGENTE') ??
+        historial[0] ??
+        null,
+      historial,
+    };
+  }
+
+  private async coberturaEscuela(
+    consultor: Consultor,
+  ): Promise<PolizaEscuelaRegistrada | null> {
+    const historial = await this.polizas.listarEscuela(consultor);
+    return historial.find((poliza) => poliza.estado === 'VIGENTE') ?? null;
+  }
+}
+
+/** La póliza global la registra únicamente el Administrador. */
+function asegurarAdministrador(usuario: UsuarioAutenticado): void {
+  if (!usuario.roles.includes(Rol.ADMINISTRADOR)) {
+    throw new ForbiddenException(MENSAJE_SOLO_ADMIN_ESCUELA);
   }
 }
 

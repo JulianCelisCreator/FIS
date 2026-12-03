@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AccesoController } from './controllers/acceso.controller.js';
 import { AutorizacionesController } from './controllers/autorizaciones.controller.js';
 import { CuentasController } from './controllers/cuentas.controller.js';
+import { PolizaEscuelaController } from './controllers/poliza-escuela.controller.js';
 import { PolizasController } from './controllers/polizas.controller.js';
 import { AutorizacionesRepository } from './repositories/autorizaciones.repository.js';
 import { PolizasRepository } from './repositories/polizas.repository.js';
@@ -23,6 +24,7 @@ import { AlmacenPolizas } from './utils/archivo-poliza.js';
     CuentasController,
     AutorizacionesController,
     PolizasController,
+    PolizaEscuelaController,
   ],
   providers: [
     CuentasService,

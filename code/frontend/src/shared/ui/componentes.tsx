@@ -103,6 +103,7 @@ const ESTADOS: Record<string, Record<string, [string, Tono]>> = {
     vigente: ['Vigente', 'success'],
     vencida: ['Vencida', 'error'],
     pendiente: ['Pendiente', 'warning'],
+    'sin-registrar': ['Sin registrar', 'neutral'],
     'no-aplica': ['No aplica', 'neutral'],
   },
 

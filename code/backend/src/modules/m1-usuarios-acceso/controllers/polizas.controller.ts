@@ -32,7 +32,7 @@ import {
   type ArchivoSubido,
 } from '../utils/archivo-poliza.js';
 
-const OPCIONES_ARCHIVO: MulterOptions = {
+export const OPCIONES_ARCHIVO: MulterOptions = {
   limits: { fileSize: LIMITE_DURO_POLIZA, files: 1 },
   fileFilter: (_solicitud, archivo, aceptar) => {
     if (!TIPOS_ARCHIVO_POLIZA[archivo.mimetype]) {
@@ -48,7 +48,7 @@ const OPCIONES_ARCHIVO: MulterOptions = {
  * «File too large». Se traduce al motivo en español que espera el usuario.
  */
 @Catch(PayloadTooLargeException)
-class FiltroTamanoPoliza implements ExceptionFilter {
+export class FiltroTamanoPoliza implements ExceptionFilter {
   catch(_error: PayloadTooLargeException, contexto: ArgumentsHost): void {
     contexto
       .switchToHttp()

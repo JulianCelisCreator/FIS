@@ -25,6 +25,8 @@ export const MENSAJE_FECHAS_INVERTIDAS =
   'La fecha de fin no puede ser anterior a la fecha de inicio.';
 export const MENSAJE_POLIZA_DUPLICADA =
   'Ya existe una póliza con ese número para este patinador.';
+export const MENSAJE_SOLO_ADMIN_ESCUELA =
+  'Solo el Administrador puede registrar la póliza de la escuela.';
 
 export interface DatosPoliza {
   aseguradora: string;

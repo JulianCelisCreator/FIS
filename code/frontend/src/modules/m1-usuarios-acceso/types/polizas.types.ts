@@ -29,12 +29,36 @@ export interface PolizaRegistrada {
   registradaPor: { id: number; nombre: string } | null
 }
 
+/** Póliza global que cubre a los estudiantes sin póliza personal vigente. */
+export interface PolizaEscuela {
+  id: number
+  aseguradora: string
+  numeroPoliza: string
+  /** 'AAAA-MM-DD'. */
+  vigenteDesde: string
+  /** 'AAAA-MM-DD'. */
+  vigenteHasta: string
+  estado: EstadoPoliza
+  archivo: ArchivoPoliza | null
+  /** ISO de la marca de tiempo del registro. */
+  registradaEn: string
+  registradaPor: { id: number; nombre: string } | null
+}
+
 /** Detalle que alimenta la Card «Póliza médica» y su diálogo. */
 export interface DetallePoliza extends PatinadorConAutorizacion {
   polizaActual: PolizaRegistrada | null
   historial: PolizaRegistrada[]
+  /** Póliza global vigente que cubre al patinador si no tiene una personal. */
+  coberturaEscuela: PolizaEscuela | null
   puedeRegistrar: boolean
   motivoNoRegistra: string | null
+}
+
+/** Póliza global de la escuela: actual e historial. */
+export interface DetallePolizaEscuela {
+  polizaActual: PolizaEscuela | null
+  historial: PolizaEscuela[]
 }
 
 /** Datos del formulario multipart de registro. */

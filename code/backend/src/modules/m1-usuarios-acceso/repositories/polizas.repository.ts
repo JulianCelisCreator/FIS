@@ -65,6 +65,46 @@ export interface ArchivoDePoliza {
   archivoTipo: string | null;
 }
 
+/** Póliza global que cubre a los estudiantes sin póliza personal vigente. */
+export interface PolizaEscuelaRegistrada {
+  id: number;
+  aseguradora: string;
+  numeroPoliza: string;
+  /** 'AAAA-MM-DD'. */
+  vigenteDesde: string;
+  /** 'AAAA-MM-DD'. */
+  vigenteHasta: string;
+  estado: EstadoPoliza;
+  archivo: ArchivoPoliza | null;
+  /** ISO de la marca de tiempo del registro. */
+  registradaEn: string;
+  registradaPor: { id: number; nombre: string } | null;
+}
+
+interface FilaPolizaEscuela {
+  id: number;
+  aseguradora: string;
+  numeroPoliza: string;
+  vigenteDesde: string;
+  vigenteHasta: string;
+  archivoUrl: string | null;
+  archivoNombre: string | null;
+  archivoTipo: string | null;
+  archivoTamano: number | null;
+  creadoEn: string | Date;
+  registradoPorId: number | null;
+  registradoPorNombre: string | null;
+}
+
+export interface NuevaPolizaEscuela {
+  aseguradora: string;
+  numeroPoliza: string;
+  vigenteDesde: string;
+  vigenteHasta: string;
+  archivo: ArchivoGuardado;
+  registradoPor: number;
+}
+
 const SELECT_POLIZA = `
   SELECT po.id,
          po.aseguradora,
@@ -81,6 +121,23 @@ const SELECT_POLIZA = `
          u.nombres || ' ' || u.apellidos AS "registradoPorNombre"
   FROM poliza po
   LEFT JOIN usuario u ON u.id = po.registrado_por
+`;
+
+const SELECT_POLIZA_ESCUELA = `
+  SELECT pe.id,
+         pe.aseguradora,
+         pe.numero_poliza AS "numeroPoliza",
+         pe.vigente_desde AS "vigenteDesde",
+         pe.vigente_hasta AS "vigenteHasta",
+         pe.archivo_url AS "archivoUrl",
+         pe.archivo_nombre AS "archivoNombre",
+         pe.archivo_tipo AS "archivoTipo",
+         pe.archivo_tamano AS "archivoTamano",
+         pe.creado_en AS "creadoEn",
+         u.id AS "registradoPorId",
+         u.nombres || ' ' || u.apellidos AS "registradoPorNombre"
+  FROM poliza_escuela pe
+  LEFT JOIN usuario u ON u.id = pe.registrado_por
 `;
 
 /** Lecturas y escrituras de la póliza médica (HU-M1-10). */
@@ -141,6 +198,58 @@ export class PolizasRepository {
     );
     return rows[0] ?? null;
   }
+
+  /** Historial de la póliza global; la primera fila es la más reciente. */
+  async listarEscuela(consultor: Consultor): Promise<PolizaEscuelaRegistrada[]> {
+    const { rows } = await consultor.query<FilaPolizaEscuela>(
+      `${SELECT_POLIZA_ESCUELA}
+       ORDER BY pe.vigente_hasta DESC, pe.creado_en DESC, pe.id DESC`,
+    );
+    const hoy = hoyEnClub();
+    return rows.map((fila) => mapearEscuela(fila, hoy));
+  }
+
+  async crearEscuela(
+    consultor: Consultor,
+    nueva: NuevaPolizaEscuela,
+  ): Promise<number> {
+    const { rows } = await consultor.query<{ id: number }>(
+      `INSERT INTO poliza_escuela
+         (aseguradora, numero_poliza, vigente_desde, vigente_hasta,
+          archivo_url, archivo_nombre, archivo_tipo, archivo_tamano,
+          registrado_por)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id`,
+      [
+        nueva.aseguradora,
+        nueva.numeroPoliza,
+        nueva.vigenteDesde,
+        nueva.vigenteHasta,
+        nueva.archivo.clave,
+        nueva.archivo.nombre,
+        nueva.archivo.tipo,
+        nueva.archivo.tamano,
+        nueva.registradoPor,
+      ],
+    );
+    return rows[0].id;
+  }
+
+  async obtenerArchivoEscuela(
+    consultor: Consultor,
+    polizaId: number,
+  ): Promise<ArchivoDePoliza | null> {
+    const { rows } = await consultor.query<ArchivoDePoliza>(
+      `SELECT numero_poliza AS "numeroPoliza",
+              archivo_url AS "archivoUrl",
+              archivo_nombre AS "archivoNombre",
+              archivo_tipo AS "archivoTipo"
+       FROM poliza_escuela
+       WHERE id = $1`,
+      [polizaId],
+    );
+    return rows[0] ?? null;
+  }
 }
 
 function mapear(fila: FilaPoliza, hoy: string): PolizaRegistrada {
@@ -152,6 +261,36 @@ function mapear(fila: FilaPoliza, hoy: string): PolizaRegistrada {
     vigenteHasta: fila.vigenteHasta,
     estado: calcularEstadoPoliza(fila, hoy),
     estadoRevision: fila.estadoRevision,
+    archivo:
+      fila.archivoUrl === null
+        ? null
+        : {
+            nombre: fila.archivoNombre ?? 'Documento de la póliza',
+            tipo: fila.archivoTipo ?? 'application/octet-stream',
+            tamano: fila.archivoTamano ?? 0,
+          },
+    registradaEn: new Date(fila.creadoEn).toISOString(),
+    registradaPor:
+      fila.registradoPorId === null
+        ? null
+        : {
+            id: fila.registradoPorId,
+            nombre: fila.registradoPorNombre ?? 'Usuario',
+          },
+  };
+}
+
+function mapearEscuela(
+  fila: FilaPolizaEscuela,
+  hoy: string,
+): PolizaEscuelaRegistrada {
+  return {
+    id: fila.id,
+    aseguradora: fila.aseguradora,
+    numeroPoliza: fila.numeroPoliza,
+    vigenteDesde: fila.vigenteDesde,
+    vigenteHasta: fila.vigenteHasta,
+    estado: calcularEstadoPoliza(fila, hoy),
     archivo:
       fila.archivoUrl === null
         ? null
