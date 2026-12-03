@@ -350,3 +350,32 @@ EXTERNAL_M6_URL=http://localhost:3000/api/v1
 # Token JWT de servicio interno para comunicación entre módulos (Bearer)
 INTERNAL_SERVICE_JWT=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.m3-service-token
 ```
+
+
+---
+
+## 6. Estado Actual de Integración Real en el Monorepo (`develop`) — 12/12 Dependencias
+
+| Módulo | Dependencias | Estado Actual | Implementación Real en `code/backend/src/external-dependencies/adapters/` |
+| :--- | :--- | :--- | :--- |
+| **M1 — Usuarios y Acceso** | `DEP-M1-01` a `DEP-M1-05` | **Integrado con BD real + fallback** | `m1-usuarios.db.adapter.ts` (`sesion`, `usuario`, `usuario_rol`, `rol`, `v_perfil_patinador`, `acudiente_patinador`, `autorizacion_acudiente`, `poliza`, `notificacion` + `CorreoService`) |
+| **M2 — Gestión Deportiva** | `DEP-M2-01` a `DEP-M2-03` | **Integrado con BD real + fallback** | `m2-deportivo.db.adapter.ts` (`NivelesRepository`, `nivel`, `categoria`, `patinador`, `patinador_nivel`, `patinador_categoria`) |
+| **M4 — Competencias** | `DEP-M4-01` | **Integrado con BD real + fallback** | `m4-competencias.db.adapter.ts` (`competencia` `estado='PUBLICADA'`, `prueba`, `prueba_categoria`, `categoria`) |
+| **M5 / Grupo 4 — Sedes, Planes y Cartera** | `DEP-G4-01` y `DEP-G4-02` | **Integrado con BD real + fallback** | `g4-sedes-cartera.db.adapter.ts` (`sede` con migración `2026-11-30-m3-sede-pista-aforo.sql` + `v_estado_cartera`, `asignacion_plan` y `plan`) |
+| **M6 — Personal** | `DEP-M6-01` | **Integrado con BD real + fallback** | `m6-personal.db.adapter.ts` (`personal`, `grupo_profesor` con `desasignado_en IS NULL`, `grupo`, `horario` con `vigente_hasta IS NULL`) |
+
+> **Conmutación en desarrollo:** Por defecto los 5 adaptadores reales (**12/12 dependencias**) están activos y consultan PostgreSQL (`BaseDatosService`), haciendo respaldo automático a los arreglos semilla solo si la base de datos no está disponible o si se configura `USE_MOCK_DEPENDENCIES=true`.
+
+
+---
+
+## 7. Persistencia Propia en PostgreSQL, Permisos RBAC y Sesión Real M1 en Frontend
+
+1. **Persistencia de tablas propias de M3 (`code/backend/src/grupos/repositories/grupos.repository.ts`):**
+   - `GruposService` sincroniza y persiste sobre `sede`, `grupo`, `v_ocupacion_grupo`, `grupo_profesor` (cierre por `desasignado_en`), `horario` (cierre por `vigente_hasta`), `patinador_grupo` (cambio de grupo atómico dentro de transacción `FOR UPDATE`) y `evento_calendario`.
+   - De este modo, **M4 (`M4Repository.elegibles`)** y **M6 (`PanelRepository` y `PersonalRepository`)** leen en tiempo real los grupos, horarios y matrículas creadas desde M3.
+2. **Permisos oficiales de M3 y autorización (`M3AutorizacionGuard`):**
+   - Permisos registrados en `db/schema.sql` y en `db/migraciones/2026-11-30-m3-permisos-y-sedes.sql`: `M3_GRUPO_GESTIONAR`, `M3_HORARIO_GESTIONAR`, `M3_GRUPO_CAMBIAR` y `M3_CALENDARIO_CONSULTAR`.
+   - Los endpoints de escritura en `GruposController`, `HorariosController` y `CalendarioController` validan la cookie real `velora_sesion` de M1 y el permiso correspondiente (activable de forma estricta con `M3_ESTRICTA_AUTENTICACION=true`).
+3. **Frontend sincronizado con `useSesion()`:**
+   - `SeleccionCambioGrupo` (`HU-3.4`) y `CalendarioInteractivo` (`HU-3.5`) detectan automáticamente la sesión autenticada de M1 para cargar los patinadores reales del usuario y su calendario real mediante cookie httpOnly, conservando el simulador solo cuando se entra en modo demo sin sesión.

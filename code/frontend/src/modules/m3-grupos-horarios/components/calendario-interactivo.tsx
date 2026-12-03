@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { useSesion } from '../../../shared/sesion/use-sesion.ts'
 import {
   Alerta,
   Campo,
@@ -75,6 +76,7 @@ type Aviso = { tono: 'success' | 'warning' | 'error' | 'info'; titulo?: string; 
  * Vistas mensual, semanal y diaria, panel de detalle al clic y administración exclusiva para ADMIN.
  */
 export function CalendarioInteractivo() {
+  const { sesion: sesionRealM1 } = useSesion()
   const [tokenSesion, setTokenSesion] = useState<string>('mock-jwt-admin')
   const [vista, setVista] = useState<VistaCalendario>('mes')
   const [filtroTipo, setFiltroTipo] = useState<TipoEventoCalendarioM3 | ''>('')
@@ -95,8 +97,11 @@ export function CalendarioInteractivo() {
   const [descripcionGlobal, setDescripcionGlobal] = useState('')
   const [guardando, setGuardando] = useState(false)
 
+  // Con sesión real M1 no enviamos token mock: el backend valida la cookie httpOnly velora_sesion
+  const tokenEfectivo = sesionRealM1 ? undefined : tokenSesion
+
   useEffect(() => {
-    obtenerCalendarioConsolidadoM3(tokenSesion, {
+    obtenerCalendarioConsolidadoM3(tokenEfectivo, {
       tipo: filtroTipo || undefined,
     }).then((respuesta) => {
       setDatosCalendario(respuesta)
@@ -109,9 +114,11 @@ export function CalendarioInteractivo() {
         return torneo
       })
     })
-  }, [tokenSesion, filtroTipo])
+  }, [tokenEfectivo, filtroTipo])
 
-  const esAdmin = datosCalendario?.sesion.rol === 'ADMIN'
+  const esAdmin = sesionRealM1
+    ? sesionRealM1.roles.includes('ADMINISTRADOR')
+    : datosCalendario?.sesion.rol === 'ADMIN'
   const eventos = datosCalendario?.eventos ?? []
 
   const eventosDelDia = (diaMes: number): EventoCalendarioM3[] => {
@@ -169,7 +176,7 @@ export function CalendarioInteractivo() {
     try {
       let resultado: EventoCalendarioM3
       if (editandoGlobalId) {
-        resultado = await actualizarEventoGlobalM3(tokenSesion, editandoGlobalId, {
+        resultado = await actualizarEventoGlobalM3(tokenEfectivo, editandoGlobalId, {
           titulo: tituloGlobal.trim(),
           inicio: inicioIso,
           fin: finIso,
@@ -177,7 +184,7 @@ export function CalendarioInteractivo() {
           descripcion: descripcionGlobal.trim(),
         })
       } else {
-        resultado = await crearEventoGlobalM3(tokenSesion, {
+        resultado = await crearEventoGlobalM3(tokenEfectivo, {
           titulo: tituloGlobal.trim(),
           inicio: inicioIso,
           fin: finIso,
@@ -186,7 +193,7 @@ export function CalendarioInteractivo() {
         })
       }
 
-      const recargado = await obtenerCalendarioConsolidadoM3(tokenSesion, {
+      const recargado = await obtenerCalendarioConsolidadoM3(tokenEfectivo, {
         tipo: filtroTipo || undefined,
       })
       setDatosCalendario(recargado)
@@ -211,8 +218,8 @@ export function CalendarioInteractivo() {
   const manejarAnularEventoGlobal = async (ev: EventoCalendarioM3) => {
     setGuardando(true)
     try {
-      await anularEventoGlobalM3(tokenSesion, ev.eventoId)
-      const recargado = await obtenerCalendarioConsolidadoM3(tokenSesion, {
+      await anularEventoGlobalM3(tokenEfectivo, ev.eventoId)
+      const recargado = await obtenerCalendarioConsolidadoM3(tokenEfectivo, {
         tipo: filtroTipo || undefined,
       })
       setDatosCalendario(recargado)
@@ -294,26 +301,35 @@ export function CalendarioInteractivo() {
 
       {/* Barra de segmentación por usuario autenticado (DEP-M1-01) y leyenda de etiquetas de color */}
       <section className="vl-filter-bar" aria-label="Segmentación de calendario por rol y tipo">
-        <Campo
-          etiqueta="Usuario autenticado y pertenencia a grupo (DEP-M1-01)"
-          id="cal-selector-sesion"
-        >
-          <select
+        {sesionRealM1 ? (
+          <div className="vl-field">
+            <span className="vl-field__label">Sesión activa M1 (DEP-M1-01)</span>
+            <p className="vl-text-body-sm">
+              <strong>{sesionRealM1.nombre}</strong> · {sesionRealM1.roles.join(' · ')}
+            </p>
+          </div>
+        ) : (
+          <Campo
+            etiqueta="Usuario autenticado y pertenencia a grupo (DEP-M1-01)"
             id="cal-selector-sesion"
-            className="vl-select"
-            value={tokenSesion}
-            onChange={(e) => {
-              setTokenSesion(e.target.value)
-              setAviso(null)
-            }}
           >
-            {SESIONES_CALENDARIO_HU35.map((s) => (
-              <option key={s.token} value={s.token}>
-                {s.etiqueta}
-              </option>
-            ))}
-          </select>
-        </Campo>
+            <select
+              id="cal-selector-sesion"
+              className="vl-select"
+              value={tokenSesion}
+              onChange={(e) => {
+                setTokenSesion(e.target.value)
+                setAviso(null)
+              }}
+            >
+              {SESIONES_CALENDARIO_HU35.map((s) => (
+                <option key={s.token} value={s.token}>
+                  {s.etiqueta}
+                </option>
+              ))}
+            </select>
+          </Campo>
+        )}
 
         {vista === 'dia' && (
           <Campo etiqueta="Día de Octubre 2026" id="cal-selector-dia">

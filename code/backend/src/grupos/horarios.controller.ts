@@ -6,13 +6,17 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { RequierePermiso } from '../common/auth/decoradores.js';
 import {
   CancelarHorarioDto,
   CreateHorarioDto,
   UpdateHorarioDto,
 } from './dto/create-horario.dto.js';
+import { PermisoM3 } from './enums/permiso-m3.enum.js';
 import { GruposService } from './grupos.service.js';
+import { M3AutorizacionGuard } from './guards/m3-autorizacion.guard.js';
 
 /**
  * Controlador de Programación de Horarios de Clase (HU-3.3).
@@ -20,6 +24,7 @@ import { GruposService } from './grupos.service.js';
  * devolviendo [{ horarioId, grupoId, diaSemana, horaInicio, horaFin, sedeId, estado }].
  */
 @Controller(['api/v1/horarios', 'v1/horarios', 'horarios'])
+@UseGuards(M3AutorizacionGuard)
 export class HorariosController {
   constructor(private readonly gruposService: GruposService) {}
 
@@ -58,6 +63,7 @@ export class HorariosController {
    * HU-3.3: Crear nueva franja horaria con validación anti-solapamiento de pista (DEP-G4-01).
    */
   @Post()
+  @RequierePermiso(PermisoM3.HORARIO_GESTIONAR)
   crearHorario(@Body() dto: CreateHorarioDto) {
     return this.gruposService.crearHorario(dto);
   }
@@ -67,6 +73,7 @@ export class HorariosController {
    * disparando automáticamente notificación en DEP-M1-05.
    */
   @Patch(':horarioId')
+  @RequierePermiso(PermisoM3.HORARIO_GESTIONAR)
   actualizarHorario(
     @Param('horarioId') horarioId: string,
     @Body() dto: UpdateHorarioDto,
@@ -79,6 +86,7 @@ export class HorariosController {
    * disparando automáticamente notificación en DEP-M1-05.
    */
   @Patch(':horarioId/anular')
+  @RequierePermiso(PermisoM3.HORARIO_GESTIONAR)
   anularHorario(
     @Param('horarioId') horarioId: string,
     @Body() dto: CancelarHorarioDto,

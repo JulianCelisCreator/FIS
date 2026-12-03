@@ -458,23 +458,17 @@ export async function quitarProfesorDeGrupoM3(
   profesorId: string,
 ): Promise<GrupoConfiguradoM3> {
   try {
-    const respuesta = await fetch(`/api/v1/grupos/${grupoId}/profesores/${profesorId}`, {
-      method: 'DELETE',
-      headers: { Accept: 'application/json' },
-    })
-    if (!respuesta.ok) {
-      const err = (await respuesta.json().catch(() => null)) as { message?: string } | null
-      throw new Error(err?.message ?? 'No se pudo quitar al profesor del grupo.')
-    }
-    const actualizado = (await respuesta.json()) as GrupoConfiguradoM3
+    const actualizado = await pedir<GrupoConfiguradoM3>(
+      `/v1/grupos/${grupoId}/profesores/${profesorId}`,
+      { metodo: 'DELETE' },
+    )
     gruposMemoriaLocal = gruposMemoriaLocal.map((g) =>
       g.grupoId === grupoId ? actualizado : g,
     )
     return actualizado
   } catch (error) {
-    if (error instanceof Error && error.message && !error.message.includes('Failed to fetch')) {
-      const grupo = gruposMemoriaLocal.find((g) => g.grupoId === grupoId)
-      if (!grupo) throw error
+    if (error instanceof Error && error.message && !error.message.includes('No hay conexión')) {
+      throw error
     }
     const grupo = gruposMemoriaLocal.find((g) => g.grupoId === grupoId)
     if (!grupo) throw new Error('Grupo no encontrado.')
@@ -1109,23 +1103,51 @@ const SESIONES_MOCK_LOCAL: Record<
   },
 }
 
+export interface PerfilAutogestionResumenM3 {
+  estudianteId: string
+  nombreCompleto: string
+  nivelId: string
+  categoriaId: string
+  esMenorEdad: boolean
+  edad: number
+  acudienteId: string | null
+  nombreAcudiente?: string | null
+  tieneAutorizacion: boolean
+  polizaVigente: boolean
+  planActivo: boolean
+  alDiaEnPagos: boolean
+  nombrePlan: string
+  grupoActualId: string | null
+  grupoActualNombre: string | null
+}
+
+export async function listarPerfilesAutogestionM3(): Promise<PerfilAutogestionResumenM3[]> {
+  try {
+    return await pedir<PerfilAutogestionResumenM3[]>('/v1/grupos/autogestion/perfiles')
+  } catch {
+    return []
+  }
+}
+
 /**
  * API-M3-05: GET /api/v1/calendario (y /v1/calendario/contexto)
  */
 export async function obtenerCalendarioConsolidadoM3(
-  tokenSesion: string,
+  tokenSesion?: string,
   filtros?: { tipo?: string; grupoId?: string },
 ): Promise<RespuestaCalendarioConsolidadoM3> {
   try {
     return await pedir<RespuestaCalendarioConsolidadoM3>('/v1/calendario/contexto', {
       consulta: {
-        token: tokenSesion,
+        token: tokenSesion || undefined,
         tipo: filtros?.tipo || undefined,
         grupoId: filtros?.grupoId || undefined,
       },
     })
   } catch {
-    const sesion = SESIONES_MOCK_LOCAL[tokenSesion] ?? SESIONES_MOCK_LOCAL['mock-jwt-admin']
+    const sesion =
+      (tokenSesion ? SESIONES_MOCK_LOCAL[tokenSesion] : undefined) ??
+      SESIONES_MOCK_LOCAL['mock-jwt-admin']
     const permitidos = filtros?.grupoId
       ? sesion.gruposAsociadosIds.filter((id) => id === filtros.grupoId)
       : sesion.gruposAsociadosIds
@@ -1220,7 +1242,7 @@ export async function obtenerCalendarioConsolidadoM3(
 }
 
 export async function crearEventoGlobalM3(
-  tokenSesion: string,
+  tokenSesion: string | undefined,
   payload: {
     titulo: string
     inicio: string
@@ -1233,14 +1255,16 @@ export async function crearEventoGlobalM3(
   try {
     return await pedir<EventoCalendarioM3>('/v1/calendario/eventos-globales', {
       metodo: 'POST',
-      consulta: { token: tokenSesion },
+      consulta: tokenSesion ? { token: tokenSesion } : undefined,
       cuerpo: payload,
     })
   } catch (error) {
     if (error instanceof Error && error.message && !error.message.includes('No hay conexión')) {
       throw error
     }
-    const sesion = SESIONES_MOCK_LOCAL[tokenSesion] ?? SESIONES_MOCK_LOCAL['mock-jwt-admin']
+    const sesion =
+      (tokenSesion ? SESIONES_MOCK_LOCAL[tokenSesion] : undefined) ??
+      SESIONES_MOCK_LOCAL['mock-jwt-admin']
     if (sesion.rol !== 'ADMIN') {
       throw new Error('Acceso denegado: solo el rol ADMIN puede crear eventos globales.')
     }
@@ -1266,7 +1290,7 @@ export async function crearEventoGlobalM3(
 }
 
 export async function actualizarEventoGlobalM3(
-  tokenSesion: string,
+  tokenSesion: string | undefined,
   eventoId: string,
   payload: {
     titulo?: string
@@ -1279,7 +1303,7 @@ export async function actualizarEventoGlobalM3(
   try {
     return await pedir<EventoCalendarioM3>(`/v1/calendario/eventos-globales/${eventoId}`, {
       metodo: 'PATCH',
-      consulta: { token: tokenSesion },
+      consulta: tokenSesion ? { token: tokenSesion } : undefined,
       cuerpo: payload,
     })
   } catch (error) {
@@ -1298,13 +1322,13 @@ export async function actualizarEventoGlobalM3(
 }
 
 export async function anularEventoGlobalM3(
-  tokenSesion: string,
+  tokenSesion: string | undefined,
   eventoId: string,
 ): Promise<EventoCalendarioM3> {
   try {
     return await pedir<EventoCalendarioM3>(`/v1/calendario/eventos-globales/${eventoId}/anular`, {
       metodo: 'PATCH',
-      consulta: { token: tokenSesion },
+      consulta: tokenSesion ? { token: tokenSesion } : undefined,
     })
   } catch (error) {
     if (error instanceof Error && error.message && !error.message.includes('No hay conexión')) {
