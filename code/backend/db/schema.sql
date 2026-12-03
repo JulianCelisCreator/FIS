@@ -359,7 +359,10 @@ CREATE TABLE poliza (
   numero_poliza   TEXT NOT NULL,
   vigente_desde   DATE NOT NULL,
   vigente_hasta   DATE NOT NULL,
-  archivo_url     TEXT,                      -- adjunto (PDF o imagen)
+  archivo_url     TEXT,                      -- clave privada del adjunto (PDF o imagen)
+  archivo_nombre  TEXT,                      -- nombre original del archivo
+  archivo_tipo    TEXT,                      -- MIME del archivo
+  archivo_tamano  INTEGER CHECK (archivo_tamano IS NULL OR archivo_tamano > 0),
   estado_revision TEXT NOT NULL DEFAULT 'PENDIENTE'
                   CHECK (estado_revision IN ('PENDIENTE','APROBADA','RECHAZADA')),
   revisada_por    BIGINT REFERENCES usuario(id),   -- Fisioterapeuta (M4-07)
@@ -375,6 +378,24 @@ CREATE TABLE poliza (
 CREATE INDEX poliza_patinador_idx ON poliza (patinador_id, vigente_hasta DESC);
 COMMENT ON TABLE poliza IS
   '[M1] Pólizas médicas del patinador (M1-10). Se guardan todas: «reemplazar» agrega una nueva. M4-07 valida que haya una vigente. La revisión del Fisioterapeuta no tiene RF propio (REQUIREMENTS §7, punto 4); los campos de revisión quedan listos por si se confirma.';
+
+CREATE TABLE poliza_escuela (
+  id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  aseguradora    TEXT NOT NULL,
+  numero_poliza  TEXT NOT NULL,
+  vigente_desde  DATE NOT NULL,
+  vigente_hasta  DATE NOT NULL,
+  archivo_url    TEXT,
+  archivo_nombre TEXT,
+  archivo_tipo   TEXT,
+  archivo_tamano INTEGER CHECK (archivo_tamano IS NULL OR archivo_tamano > 0),
+  registrado_por BIGINT REFERENCES usuario(id),
+  creado_en      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (vigente_hasta >= vigente_desde)
+);
+CREATE INDEX poliza_escuela_vigencia_idx ON poliza_escuela (vigente_hasta DESC, creado_en DESC);
+COMMENT ON TABLE poliza_escuela IS
+  '[M1] Póliza médica global de la escuela (M1-10). Cubre a los patinadores que no tengan una póliza personal vigente; registrarla actualiza el estado de todos los estudiantes de la escuela. Se conserva el historial.';
 
 
 -- =============================================================================
@@ -1031,21 +1052,25 @@ SELECT pt.id AS patinador_id,
        (age(current_date, pt.fecha_nacimiento) < interval '18 years') AS es_menor,
        EXISTS (SELECT 1 FROM autorizacion_acudiente a
                WHERE a.patinador_id = pt.id AND a.revocada_en IS NULL)  AS tiene_autorizacion,
-       EXISTS (SELECT 1 FROM poliza po
-               WHERE po.patinador_id = pt.id AND po.estado_revision <> 'RECHAZADA'
-                 AND current_date BETWEEN po.vigente_desde AND po.vigente_hasta) AS tiene_poliza_vigente,
+       (EXISTS (SELECT 1 FROM poliza po
+                WHERE po.patinador_id = pt.id AND po.estado_revision = 'APROBADA'
+                  AND current_date BETWEEN po.vigente_desde AND po.vigente_hasta)
+        OR EXISTS (SELECT 1 FROM poliza_escuela pe
+                   WHERE current_date BETWEEN pe.vigente_desde AND pe.vigente_hasta)) AS tiene_poliza_vigente,
        CASE
          WHEN age(current_date, pt.fecha_nacimiento) >= interval '18 years' THEN 'HABILITADO'
          WHEN EXISTS (SELECT 1 FROM autorizacion_acudiente a
                       WHERE a.patinador_id = pt.id AND a.revocada_en IS NULL)
-          AND EXISTS (SELECT 1 FROM poliza po
-                      WHERE po.patinador_id = pt.id AND po.estado_revision <> 'RECHAZADA'
-                        AND current_date BETWEEN po.vigente_desde AND po.vigente_hasta) THEN 'HABILITADO'
+          AND (EXISTS (SELECT 1 FROM poliza po
+                       WHERE po.patinador_id = pt.id AND po.estado_revision = 'APROBADA'
+                         AND current_date BETWEEN po.vigente_desde AND po.vigente_hasta)
+               OR EXISTS (SELECT 1 FROM poliza_escuela pe
+                          WHERE current_date BETWEEN pe.vigente_desde AND pe.vigente_hasta)) THEN 'HABILITADO'
          ELSE 'BLOQUEADO'
        END AS estado_perfil
 FROM patinador pt;
 COMMENT ON VIEW v_perfil_patinador IS
-  '[M1] Edad, autorización, póliza vigente y estado Bloqueado/Habilitado del perfil (M1-09, M1-10). M4 la usa para validar póliza y autorización (M4-07, M4-09).';
+  '[M1] Edad, autorización, póliza vigente y estado Bloqueado/Habilitado del perfil (M1-09, M1-10). La póliza puede ser personal del patinador o la global de la escuela. M4 la usa para validar póliza y autorización (M4-07, M4-09).';
 
 -- [M3] Ocupación de cada grupo y alerta de aforo.
 CREATE VIEW v_ocupacion_grupo AS

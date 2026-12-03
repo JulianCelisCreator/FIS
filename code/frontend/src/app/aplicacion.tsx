@@ -5,6 +5,7 @@ import { FamiliaMenor } from '../modules/m1-usuarios-acceso/components/familia-m
 import { ActivarConEnlace } from '../modules/m1-usuarios-acceso/components/activar-con-enlace.tsx'
 import { MiCuenta } from '../modules/m1-usuarios-acceso/components/mi-cuenta.tsx'
 import { NuevaCuenta } from '../modules/m1-usuarios-acceso/components/nueva-cuenta.tsx'
+import { PolizaEscuela } from '../modules/m1-usuarios-acceso/components/poliza-escuela.tsx'
 import { Usuarios } from '../modules/m1-usuarios-acceso/components/usuarios.tsx'
 import { PantallaAcceso } from '../modules/m1-usuarios-acceso/components/pantalla-acceso.tsx'
 import { RecuperarContrasena } from '../modules/m1-usuarios-acceso/components/recuperar-contrasena.tsx'
@@ -81,7 +82,10 @@ const PANTALLA_M3_CALENDARIO = {
   texto: 'Calendario interactivo',
 }
 /** Pantallas que no van en el menú: se abren desde otra y resaltan a su pantalla de origen. */
-const SUBPANTALLAS_ADMINISTRADOR: Record<string, string> = { 'nueva-cuenta': 'usuarios' }
+const SUBPANTALLAS_ADMINISTRADOR: Record<string, string> = {
+  'nueva-cuenta': 'usuarios',
+  'poliza-escuela': 'panel',
+}
 
 /** HU-M1-09: el Administrador y el Acudiente consultan la autorización del menor. */
 const PANTALLA_FAMILIA = { pagina: 'familia-menor', texto: 'Familia del menor' }
@@ -191,7 +195,11 @@ export function Aplicacion() {
     ...ofertaPlanes,
     ...subpantallas.map((p) => ({ pagina: p, texto: p })),
   ]
-  const actual = pagina || permitidas[0]?.pagina || ''
+  const inicio =
+    tieneRol('ADMINISTRADOR') && permitidas.some((pantalla) => pantalla.pagina === 'panel')
+      ? 'panel'
+      : permitidas[0]?.pagina
+  const actual = pagina || inicio || ''
   const navegacion = [
     { grupo: 'Usuarios', enlaces: usuarios },
     { grupo: 'Gestión deportiva', enlaces: deportivas },
@@ -289,6 +297,8 @@ export function Aplicacion() {
     contenido = <RegistroPersonal key={sesion.id} />
   } else if (actual === 'panel') {
     contenido = <PanelAdministrativo key={sesion.id} />
+  } else if (actual === 'poliza-escuela') {
+    contenido = <PolizaEscuela key={sesion.id} />
   } else if (actual === 'reportes') {
     contenido = <ReportesFinancieros key={sesion.id} />
   } else if (actual === 'asignar-plan') {
