@@ -7,7 +7,19 @@
 .g6-page ps-data-table > table { width: 100%; }
 .g6-head { display: flex; flex-wrap: wrap; gap: var(--spacing-md); align-items: flex-end; justify-content: space-between; }
 .g6-grid { display: grid; grid-template-columns: 1fr; gap: var(--spacing-md); align-items: start; }
+.g6-grid > * { min-width: 0; }
 .g6-actions { display: flex; flex-wrap: wrap; gap: var(--spacing-sm); justify-content: flex-end; }
+.g6-page ps-filter-bar .ps-filter-bar > ps-field { flex: 1 1 12rem; min-width: 0; }
+.g6-page ps-filter-bar .ps-filter-bar > .ps-button { align-self: flex-end; }
+.g6-form-grid { display: grid; grid-template-columns: 1fr; gap: var(--spacing-md); align-items: start; }
+.g6-form-grid > * { min-width: 0; }
+.g6-form-grid .g6-form-full { grid-column: 1 / -1; }
+.g6-product-type { display: inline-flex; align-items: center; gap: var(--spacing-xs); min-width: 0; }
+.g6-product-thumb { width: 2rem; height: 2rem; border-radius: var(--radius-sm); object-fit: cover; flex-shrink: 0; background: var(--surface-subtle); border: var(--stroke-sm) solid var(--border-primary); }
+.g6-inventory-visuals { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: var(--spacing-sm); }
+.g6-inventory-visual { margin: 0; border: var(--stroke-sm) solid var(--border-primary); border-radius: var(--radius-md); overflow: hidden; background: var(--surface-subtle); }
+.g6-inventory-visual img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.g6-inventory-visual figcaption { padding: var(--spacing-xs) var(--spacing-sm); font-size: var(--fontsize-sm); line-height: var(--lineheight-sm); color: var(--text-body); }
 .g6-nav-group + .g6-nav-group { margin-top: var(--spacing-lg); }
 .g6-nav-group > * + * { margin-top: var(--spacing-xs); }
 .g6-report-summary { display: grid; grid-template-columns: 1fr; gap: var(--spacing-md); }
@@ -20,7 +32,7 @@
 }
 
 @media (min-width: 768px) {
-  .g6-grid--2, .g6-report-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .g6-grid--2, .g6-report-summary, .g6-form-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (min-width: 1024px) {

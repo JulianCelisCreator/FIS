@@ -2,6 +2,18 @@
   ps-dialog dialog { background: var(--surface-primary); border: var(--stroke-sm) solid var(--border-primary); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); padding: var(--spacing-lg); }
   ps-dialog dialog::backdrop { background: var(--surface-overlay); }
   .ps-dialog__actions { display: flex; gap: var(--spacing-sm); justify-content: flex-end; margin-top: var(--spacing-lg); }
+  ps-dialog[variant="form"] dialog {
+    width: min(42rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    overflow: auto;
+    box-sizing: border-box;
+  }
+  ps-dialog[variant="confirm"] dialog, ps-dialog[variant="reason"] dialog {
+    width: min(32rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 2rem);
+    overflow: auto;
+    box-sizing: border-box;
+  }
   @media (max-width: 768px) {
     ps-dialog[variant="confirm"] dialog, ps-dialog[variant="reason"] dialog {
       inset-inline: 0;

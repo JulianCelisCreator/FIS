@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Camiseta">
+  <rect width="64" height="64" rx="12" fill="#ECFDF5"/>
+  <path d="M24 18h16l8 6-4 8h-4v14H24V32h-4l-4-8z" fill="#059669" opacity=".16" stroke="#059669" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M24 18c0 4 3.6 7 8 7s8-3 8-7" fill="none" stroke="#059669" stroke-width="2.5" stroke-linecap="round"/>
+</svg>
