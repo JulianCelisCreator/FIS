@@ -403,14 +403,16 @@ COMMENT ON TABLE poliza_escuela IS
 -- =============================================================================
 
 CREATE TABLE sede (
-  id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  nombre         TEXT NOT NULL UNIQUE,
-  direccion      TEXT NOT NULL,
-  ciudad         TEXT NOT NULL DEFAULT 'Bogotá',
-  telefono       TEXT,
-  activa         BOOLEAN NOT NULL DEFAULT true,
-  creado_en      TIMESTAMPTZ NOT NULL DEFAULT now(),
-  actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+  id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  nombre              TEXT NOT NULL UNIQUE,
+  pista               TEXT NOT NULL DEFAULT 'Pista principal',
+  aforo_maximo_fisico SMALLINT NOT NULL DEFAULT 25 CHECK (aforo_maximo_fisico > 0),
+  direccion           TEXT NOT NULL,
+  ciudad              TEXT NOT NULL DEFAULT 'Bogotá',
+  telefono            TEXT,
+  activa              BOOLEAN NOT NULL DEFAULT true,
+  creado_en           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actualizado_en      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 COMMENT ON TABLE sede IS '[M3] Sedes del club (M3-01).';
 
@@ -539,6 +541,7 @@ CREATE TABLE asignacion_plan (
   fecha_fin             DATE CHECK (fecha_fin IS NULL OR fecha_fin >= fecha_inicio),
   asignacion_anterior_id BIGINT REFERENCES asignacion_plan(id),  -- cambio de plan (M5-07)
   motivo_cambio         TEXT,
+  motivo_fin            TEXT,                -- p. ej. cancelación por no pago (reunión 19/11)
   asignado_por          BIGINT NOT NULL REFERENCES usuario(id),  -- Adm, acudiente o patinador mayor
   creado_en             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -554,7 +557,10 @@ CREATE TABLE cobro (
   tarifa_id           BIGINT REFERENCES tarifa(id),
   concepto            TEXT NOT NULL CHECK (concepto IN ('MENSUALIDAD','SESION','MATRICULA',
                                                         'GASTOS_ADMINISTRATIVOS','VENTA_UNIFORME',
-                                                        'PRESTAMO_IMPLEMENTO')),  -- M6-08
+                                                        'PRESTAMO_IMPLEMENTO',   -- M6-08
+                                                        'VALORACION','RECARGO_MORA')),  -- M5 (reunión 19/11)
+  -- Recargo por mora: cobro (mensualidad o sesión) que lo originó.
+  cobro_origen_id     BIGINT REFERENCES cobro(id),
   periodo             DATE,                  -- primer día del mes cobrado (mensualidades)
   descripcion         TEXT,
   valor               NUMERIC(14,2) NOT NULL CHECK (valor > 0),
@@ -574,6 +580,9 @@ CREATE TABLE cobro (
 -- Evita generar dos veces la mensualidad del mismo mes (el proceso del día 1 es reintentable).
 CREATE UNIQUE INDEX cobro_mensualidad_uk ON cobro (asignacion_plan_id, periodo)
   WHERE concepto = 'MENSUALIDAD' AND estado <> 'ANULADO';
+-- Un solo recargo por mora mensual por cada mensualidad (el proceso diario es reintentable).
+CREATE UNIQUE INDEX cobro_recargo_uk ON cobro (cobro_origen_id)
+  WHERE concepto = 'RECARGO_MORA' AND estado <> 'ANULADO';
 CREATE INDEX cobro_patinador_idx ON cobro (patinador_id, estado, fecha_limite);
 COMMENT ON TABLE cobro IS
   '[M5] Obligaciones de pago (M5-08). Las mensualidades las genera el sistema el día 1; también se registran sesiones, matrícula, gastos administrativos y venta de uniformes (M6-07). Estado PAGADO cuando los pagos aplicados cubren el valor; el saldo está en v_saldo_cobro.';
@@ -1147,12 +1156,22 @@ INSERT INTO rol (codigo, nombre, descripcion) VALUES
 INSERT INTO parametro_sistema (clave, valor, descripcion) VALUES
   ('alerta_aforo_porcentaje',          '90',    'M3-02: % de ocupación que dispara la alerta del grupo'),
   ('dia_generacion_cobros',            '1',     'M5-08: día del mes en que se generan las mensualidades'),
-  ('dias_gracia_mora',                 '4',     'M5-12: días después de la fecha límite antes de pasar a Vencido (límite día 5 → vencido desde el día 10)'),
+  ('dias_gracia_mora',                 '0',     'M5-12: días después de la fecha límite antes de pasar a Vencido (límite día 5 → vencido desde el día 6)'),
+  ('recargo_mora_mensual_pct',         '10',    'M5-12: % de la mensualidad que se cobra como recargo si llega al mes siguiente sin pagar (provisional)'),
+  ('recargo_sesion_pct',               '10',    'M5-10: % por sesión si se paga al día siguiente de la clase (día de gracia, provisional)'),
+  ('valor_clase_valoracion',           '10000', 'M5: valor de la clase de valoración; se abona a la matrícula si se inscribe (provisional)'),
   ('observaciones_visibles_patinador', 'false', 'M2-23: si el club permite al patinador ver las observaciones'),
   ('zona_horaria',                     'America/Bogota', 'Zona horaria del club');
 
 -- Permisos de M5 y M6 (los demás módulos agregan los suyos con el mismo formato).
 INSERT INTO permiso (codigo, modulo, descripcion) VALUES
+  ('M2_ACUDIENTE_GESTIONAR', 'M2', 'Asociar perfiles existentes de patinador y acudiente (HU-M2-03)'),
+  ('M2_NIVEL_GESTIONAR',     'M2', 'Crear, editar y desactivar niveles de patinaje (HU-M2-04)'),
+  ('M2_NIVEL_CONSULTAR',     'M2', 'Consultar el nivel actual de un patinador (HU-M2-05)'),
+  ('M3_GRUPO_GESTIONAR',      'M3', 'Crear, editar, desactivar grupos y asignar profesores (HU-3.1, HU-3.2)'),
+  ('M3_HORARIO_GESTIONAR',    'M3', 'Programar, reprogramar y anular horarios y eventos globales (HU-3.3, HU-3.5)'),
+  ('M3_GRUPO_CAMBIAR',        'M3', 'Seleccionar o cambiar de grupo de entrenamiento (HU-3.4)'),
+  ('M3_CALENDARIO_CONSULTAR', 'M3', 'Consultar el calendario consolidado según rol (HU-3.5)'),
   ('M5_PLAN_GESTIONAR',        'M5', 'Crear, editar y desactivar planes; registrar tarifas (M5-01 a M5-04)'),
   ('M5_PLAN_CONSULTAR',        'M5', 'Consultar planes y tarifas vigentes (M5-05)'),
   ('M5_PLAN_ASIGNAR',          'M5', 'Asignar o cambiar el plan de un patinador (M5-06, M5-07)'),
@@ -1198,5 +1217,25 @@ SELECT usuario.id, rol.id, usuario.id
 FROM usuario
 CROSS JOIN rol
 WHERE usuario.correo = 'contador@m6.local' AND rol.codigo = 'CONTADOR';
+
+-- Acudientes y patinadores consultan únicamente su nivel actual; el backend limita el alcance al perfil propio o vinculado.
+INSERT INTO rol_permiso (rol_id, permiso_id)
+SELECT r.id, p.id FROM rol r JOIN permiso p ON p.codigo = 'M2_NIVEL_CONSULTAR'
+WHERE r.codigo IN ('PATINADOR','ACUDIENTE');
+
+-- Permisos de M3 para Profesor, Acudiente y Patinador (Administrador ya recibe todos por CROSS JOIN).
+INSERT INTO rol_permiso (rol_id, permiso_id)
+SELECT r.id, p.id FROM rol r JOIN permiso p ON p.codigo = 'M3_CALENDARIO_CONSULTAR'
+WHERE r.codigo = 'PROFESOR';
+
+INSERT INTO rol_permiso (rol_id, permiso_id)
+SELECT r.id, p.id FROM rol r JOIN permiso p ON p.codigo IN ('M3_GRUPO_CAMBIAR','M3_CALENDARIO_CONSULTAR')
+WHERE r.codigo IN ('ACUDIENTE','PATINADOR');
+
+-- Sedes base del club para M3.
+INSERT INTO sede (nombre, pista, aforo_maximo_fisico, direccion, ciudad, activa) VALUES
+  ('Norte',      'Pista 1 · Norte',              25, 'Calle 170 # 45-20', 'Bogotá', true),
+  ('Sur',        'Pista 2 · Sur',                20, 'Av. Boyacá # 24S',  'Bogotá', true),
+  ('El Salitre', 'Pista Principal - El Salitre', 30, 'Calle 63 # 68-95',  'Bogotá', true);
 
 COMMIT;

@@ -85,8 +85,8 @@ export function NuevaCuenta() {
         </nav>
         <h1>Nueva cuenta</h1>
         <p className="vl-text-body-sm">
-          Registra a un profesor, patinador, acudiente, contador o fisioterapeuta. La persona recibe una contraseña temporal
-          para su primer ingreso.
+          Registra a un profesor, patinador, acudiente, contador o fisioterapeuta. La persona recibe por correo un
+          enlace para crear su contraseña y activar la cuenta.
         </p>
       </header>
 
@@ -200,6 +200,7 @@ function ResultadoCuenta({ cuenta, alCrearOtra }: { cuenta: CuentaCreada; alCrea
     <section className="vl-card vl-stack m1-cuenta" aria-labelledby="cuenta-creada">
       <Alerta tono="success" titulo="Cuenta creada">
         <p id="cuenta-creada">La cuenta de {cuenta.nombre} quedó registrada con el rol {rol}.</p>
+        <p>Debe llegarle a {cuenta.correo} un enlace para activarla. Vence en 24 horas.</p>
       </Alerta>
 
       <ListaDatos
@@ -224,8 +225,8 @@ function ResultadoCuenta({ cuenta, alCrearOtra }: { cuenta: CuentaCreada; alCrea
           </button>
         </div>
         <p className="vl-field__help">
-          Entrégala a la persona por un medio seguro. Solo se muestra ahora: si sales de esta pantalla no podrás volver a
-          verla.
+          Es un respaldo por si el correo no llega: entrégala por un medio seguro. Solo se muestra ahora. Si el enlace se
+          pierde, puedes reenviarlo desde «Usuarios».
         </p>
       </div>
 

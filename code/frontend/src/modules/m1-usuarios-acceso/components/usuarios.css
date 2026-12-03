@@ -10,6 +10,13 @@
   white-space: nowrap;
 }
 
+/* Menú en la capa superior: la posición la calcula el componente. */
+.m1-usuarios__menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+}
+
 .m1-usuarios__correo {
   font-family: var(--font-mono);
   font-size: var(--app-fs-small);
