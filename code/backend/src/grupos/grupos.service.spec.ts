@@ -19,8 +19,8 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
     expect(service).toBeDefined();
   });
 
-  it('debe exponer el contrato API-M3-01 en findAll() con grupoId, nivelId, categoriaId, sedeId, aforoMax, ocupados y alerta90', () => {
-    const grupos = service.findAll('Bearer mock-jwt-admin');
+  it('debe exponer el contrato API-M3-01 en findAll() con grupoId, nivelId, categoriaId, sedeId, aforoMax, ocupados y alerta90', async () => {
+    const grupos = await service.findAll('Bearer mock-jwt-admin');
     expect(grupos.length).toBeGreaterThanOrEqual(3);
     for (const g of grupos) {
       expect(g.grupoId).toBeDefined();
@@ -34,8 +34,8 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
     }
   });
 
-  it('Escenario BDD 1: Creación exitosa de grupo con nombre, nivel Iniciación, sede Norte, días y cupo 20', () => {
-    const nuevo = service.create({
+  it('Escenario BDD 1: Creación exitosa de grupo con nombre, nivel Iniciación, sede Norte, días y cupo 20', async () => {
+    const nuevo = await service.create({
       nombre: 'Iniciación Norte D',
       nivelId: 'NIV-01',
       categoriaId: 'CAT-02',
@@ -56,12 +56,12 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
     expect(nuevo.alerta90).toBe(false);
     expect(nuevo.estadoCupo).toBe('con-cupo');
 
-    const listadoGeneral = service.findAll();
+    const listadoGeneral = await service.findAll();
     expect(listadoGeneral.some((g) => g.grupoId === nuevo.grupoId)).toBe(true);
   });
 
-  it('Escenario BDD 2: Validación de aforo máximo (alerta desde el 90% y bloqueo de inscripción al 100%)', () => {
-    const grupo = service.create({
+  it('Escenario BDD 2: Validación de aforo máximo (alerta desde el 90% y bloqueo de inscripción al 100%)', async () => {
+    const grupo = await service.create({
       nombre: 'Iniciación Control Aforo',
       nivelId: 'NIV-01',
       categoriaId: 'CAT-02',
@@ -93,8 +93,8 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
     );
   });
 
-  it('debe rechazar un grupo cuyo cupo exceda el aforo físico máximo de la sede (DEP-G4-01)', () => {
-    expect(() =>
+  it('debe rechazar un grupo cuyo cupo exceda el aforo físico máximo de la sede (DEP-G4-01)', async () => {
+    await expect(
       service.create({
         nombre: 'Grupo Sobrecupo Sur',
         nivelId: 'NIV-02',
@@ -103,11 +103,11 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
         dias: ['Martes', 'Jueves'],
         aforoMax: 25,
       }),
-    ).toThrow(BadRequestException);
+    ).rejects.toThrow(BadRequestException);
   });
 
-  it('debe validar campos obligatorios al crear un grupo (nombre, sede, días, cupo)', () => {
-    expect(() =>
+  it('debe validar campos obligatorios al crear un grupo (nombre, sede, días, cupo)', async () => {
+    await expect(
       service.create({
         nombre: '   ',
         nivelId: 'NIV-01',
@@ -115,9 +115,9 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
         dias: ['Lunes'],
         aforoMax: 15,
       }),
-    ).toThrow(BadRequestException);
+    ).rejects.toThrow(BadRequestException);
 
-    expect(() =>
+    await expect(
       service.create({
         nombre: 'Grupo Sin Días',
         nivelId: 'NIV-01',
@@ -125,9 +125,9 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
         dias: [],
         aforoMax: 15,
       }),
-    ).toThrow(BadRequestException);
+    ).rejects.toThrow(BadRequestException);
 
-    expect(() =>
+    await expect(
       service.create({
         nombre: 'Grupo Cupo Inválido',
         nivelId: 'NIV-01',
@@ -135,11 +135,11 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
         dias: ['Lunes'],
         aforoMax: 0,
       }),
-    ).toThrow(BadRequestException);
+    ).rejects.toThrow(BadRequestException);
   });
 
-  it('debe crear un grupo correctamente con el formato legado', () => {
-    const nuevo = service.create({
+  it('debe crear un grupo correctamente con el formato legado', async () => {
+    const nuevo = await service.create({
       nombre: 'Avanzado Nocturno',
       categoria: 'Avanzado',
       cupoMaximo: 15,
@@ -148,23 +148,24 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
     expect(nuevo.nombre).toBe('Avanzado Nocturno');
   });
 
-  it('debe rechazar horarios solapados en el mismo grupo', () => {
-    expect(() =>
+  it('debe rechazar horarios solapados en el mismo grupo', async () => {
+    await expect(
       service.agregarHorario('GRP-01', {
         dia: 'Martes',
         horaInicio: '16:00',
         horaFin: '18:00',
         pista: 'Pista Principal - El Salitre',
       }),
-    ).toThrow(BadRequestException);
+    ).rejects.toThrow(BadRequestException);
   });
 
   // ==========================================================================
   // PRUEBAS HU-3.2: ASIGNACIÓN DE PROFESORES Y ESCENARIO BDD 3
   // ==========================================================================
 
-  it('Escenario BDD 3: debe emitir alerta de traslape y bloquear la asignación cuando Profesor Person ya tiene clase los lunes a las 14:00 (DEP-M6-01)', () => {
-    const disponibilidad = service.listarProfesoresConDisponibilidad('GRP-01');
+  it('Escenario BDD 3: debe emitir alerta de traslape y bloquear la asignación cuando Profesor Person ya tiene clase los lunes a las 14:00 (DEP-M6-01)', async () => {
+    const disponibilidad =
+      await service.listarProfesoresConDisponibilidad('GRP-01');
     const profesorPerson = disponibilidad.find(
       (p) => p.profesorId === 'PROF-02',
     );
@@ -172,22 +173,22 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
     expect(profesorPerson?.tieneConflicto).toBe(true);
     expect(profesorPerson?.detalleConflicto).toContain('lunes a las 14:00');
 
-    expect(() =>
+    await expect(
       service.asignarProfesor('GRP-01', {
         profesorId: 'PROF-02',
         profesorNombre: 'Profesor Person',
       }),
-    ).toThrow(BadRequestException);
+    ).rejects.toThrow(BadRequestException);
 
-    expect(() =>
+    await expect(
       service.asignarProfesoresMultiple('GRP-01', {
         profesoresIds: ['PROF-02'],
       }),
-    ).toThrow(BadRequestException);
+    ).rejects.toThrow(BadRequestException);
   });
 
-  it('HU-3.2: debe permitir asignar múltiples profesores sin conflicto a un grupo y reflejarlo de inmediato en API-M3-02 (obtenerGruposPorProfesor)', () => {
-    const actualizado = service.asignarProfesoresMultiple('GRP-02', {
+  it('HU-3.2: debe permitir asignar múltiples profesores sin conflicto a un grupo y reflejarlo de inmediato en API-M3-02 (obtenerGruposPorProfesor)', async () => {
+    const actualizado = await service.asignarProfesoresMultiple('GRP-02', {
       profesoresIds: ['PROF-03', 'PROF-04'],
     });
 
@@ -204,7 +205,7 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
       expect(Array.isArray(g.horarios)).toBe(true);
     }
 
-    const nuevoGrupoJueves = service.create({
+    const nuevoGrupoJueves = await service.create({
       nombre: 'Transición Salitre Tarde',
       nivelId: 'NIV-02',
       categoriaId: 'CAT-02',
@@ -212,26 +213,26 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
       dias: ['Jueves'],
       aforoMax: 15,
     });
-    service.agregarHorario(nuevoGrupoJueves.grupoId, {
+    await service.agregarHorario(nuevoGrupoJueves.grupoId, {
       dia: 'Jueves',
       horaInicio: '14:00',
       horaFin: '16:00',
       pista: 'Pista Principal - El Salitre',
     });
 
-    expect(() =>
+    await expect(
       service.asignarProfesor(nuevoGrupoJueves.grupoId, {
         profesorId: 'PROF-03',
         profesorNombre: 'Ana Gómez',
       }),
-    ).toThrow(BadRequestException);
+    ).rejects.toThrow(BadRequestException);
   });
 
-  it('HU-3.2: debe permitir quitar un profesor de un grupo y actualizar inmediatamente su perfil en API-M3-02', () => {
+  it('HU-3.2: debe permitir quitar un profesor de un grupo y actualizar inmediatamente su perfil en API-M3-02', async () => {
     const antes = service.obtenerGruposPorProfesor('PROF-05');
     expect(antes.some((g) => g.grupoId === 'GRP-02')).toBe(true);
 
-    service.desasignarProfesor('GRP-02', 'PROF-05');
+    await service.desasignarProfesor('GRP-02', 'PROF-05');
 
     const despues = service.obtenerGruposPorProfesor('PROF-05');
     expect(despues.some((g) => g.grupoId === 'GRP-02')).toBe(false);
@@ -261,8 +262,8 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
     expect(soloGrp02.every((h) => h.grupoId === 'GRP-02')).toBe(true);
   });
 
-  it('HU-3.3: debe bloquear el solapamiento de pista/sede entre dos grupos distintos (DEP-G4-01)', () => {
-    expect(() =>
+  it('HU-3.3: debe bloquear el solapamiento de pista/sede entre dos grupos distintos (DEP-G4-01)', async () => {
+    await expect(
       service.crearHorario({
         grupoId: 'GRP-03',
         diaSemana: 'Lunes',
@@ -271,13 +272,14 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
         sedeId: 'SEDE-NORTE-P1',
         pista: 'Pista 1 · Norte',
       }),
-    ).toThrow(BadRequestException);
+    ).rejects.toThrow(BadRequestException);
   });
 
-  it('HU-3.3: debe reprogramar una franja horaria y disparar automáticamente una notificación auditable en DEP-M1-05', () => {
-    const notificacionesAntes = service.listarNotificacionesHorarios().length;
+  it('HU-3.3: debe reprogramar una franja horaria y disparar automáticamente una notificación auditable en DEP-M1-05', async () => {
+    const notificacionesAntes = (await service.listarNotificacionesHorarios())
+      .length;
 
-    const resultado = service.actualizarHorario('HOR-06', {
+    const resultado = await service.actualizarHorario('HOR-06', {
       diaSemana: 'Jueves',
       horaInicio: '08:00',
       horaFin: '10:00',
@@ -288,16 +290,17 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
     expect(resultado.notificacion).not.toBeNull();
     expect(resultado.notificacion?.asunto).toContain('Reprogramación');
 
-    const notificacionesDespues = service.listarNotificacionesHorarios().length;
+    const notificacionesDespues = (await service.listarNotificacionesHorarios())
+      .length;
     expect(notificacionesDespues).toBe(notificacionesAntes + 1);
   });
 
-  it('HU-3.3: debe anular una franja horaria con motivo obligatorio y disparar notificación en DEP-M1-05', () => {
-    expect(() => service.cancelarHorario('HOR-05', { motivo: '   ' })).toThrow(
-      BadRequestException,
-    );
+  it('HU-3.3: debe anular una franja horaria con motivo obligatorio y disparar notificación en DEP-M1-05', async () => {
+    await expect(
+      service.cancelarHorario('HOR-05', { motivo: '   ' }),
+    ).rejects.toThrow(BadRequestException);
 
-    const resultado = service.cancelarHorario('HOR-05', {
+    const resultado = await service.cancelarHorario('HOR-05', {
       motivo: 'Mantenimiento preventivo del recubrimiento de la pista Norte',
     });
 
@@ -313,61 +316,61 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
   // PRUEBAS HU-3.4: SELECCIÓN Y CAMBIO DE GRUPO Y API-M3-04
   // ==========================================================================
 
-  it('HU-3.4: Regla 1 - debe bloquear autogestión de cambio de grupo si el estudiante es menor de edad (DEP-M1-03), permitiéndolo solo a su acudiente autorizado', () => {
-    const contextoMenor = service.obtenerContextoAutogestionGrupo(
+  it('HU-3.4: Regla 1 - debe bloquear autogestión de cambio de grupo si el estudiante es menor de edad (DEP-M1-03), permitiéndolo solo a su acudiente autorizado', async () => {
+    const contextoMenor = await service.obtenerContextoAutogestionGrupo(
       'EST-01',
       'ESTUDIANTE',
     );
     expect(contextoMenor.puedeGestionarCambio).toBe(false);
     expect(contextoMenor.motivoBloqueoActor).toContain('menores de edad');
 
-    expect(() =>
+    await expect(
       service.inscribirOCambiarGrupoEstudiante({
         estudianteId: 'EST-01',
         grupoDestinoId: 'GRP-04',
         actorRol: 'ESTUDIANTE',
       }),
-    ).toThrow(BadRequestException);
+    ).rejects.toThrow(BadRequestException);
 
-    expect(() =>
+    await expect(
       service.inscribirOCambiarGrupoEstudiante({
         estudianteId: 'EST-03',
         grupoDestinoId: 'GRP-04',
         actorRol: 'ACUDIENTE',
         acudienteId: 'ACU-02',
       }),
-    ).toThrow(BadRequestException);
+    ).rejects.toThrow(BadRequestException);
   });
 
-  it('HU-3.4: Regla 2 - debe bloquear inscripción o cambio si el estudiante no tiene póliza vigente (DEP-M1-04) o cartera al día (DEP-G4-02)', () => {
-    expect(() =>
+  it('HU-3.4: Regla 2 - debe bloquear inscripción o cambio si el estudiante no tiene póliza vigente (DEP-M1-04) o cartera al día (DEP-G4-02)', async () => {
+    await expect(
       service.inscribirOCambiarGrupoEstudiante({
         estudianteId: 'EST-04',
         grupoDestinoId: 'GRP-05',
         actorRol: 'ACUDIENTE',
         acudienteId: 'ACU-03',
       }),
-    ).toThrow(BadRequestException);
+    ).rejects.toThrow(BadRequestException);
   });
 
-  it('HU-3.4: Regla 3 (Escenario BDD 2) - debe revalidar atómicamente el cupo al confirmar y bloquear si el grupo destino está al 100% (20/20)', () => {
-    expect(() =>
+  it('HU-3.4: Regla 3 (Escenario BDD 2) - debe revalidar atómicamente el cupo al confirmar y bloquear si el grupo destino está al 100% (20/20)', async () => {
+    await expect(
       service.inscribirOCambiarGrupoEstudiante({
         estudianteId: 'EST-01',
         grupoDestinoId: 'GRP-06',
         actorRol: 'ACUDIENTE',
         acudienteId: 'ACU-01',
       }),
-    ).toThrow(BadRequestException);
+    ).rejects.toThrow(BadRequestException);
   });
 
-  it('HU-3.4: Regla 4 y API-M3-04 - debe liberar de inmediato el cupo del grupo anterior al cambiar de grupo y reflejar la inscripción en obtenerEstudiantesDeGrupo()', () => {
+  it('HU-3.4: Regla 4 y API-M3-04 - debe liberar de inmediato el cupo del grupo anterior al cambiar de grupo y reflejar la inscripción en obtenerEstudiantesDeGrupo()', async () => {
     const antesGrp01 = service.findOne('GRP-01').ocupados;
     const antesGrp05 = service.findOne('GRP-05').ocupados;
     expect(antesGrp01).toBe(12);
     expect(antesGrp05).toBe(18);
 
-    const resultado = service.inscribirOCambiarGrupoEstudiante({
+    const resultado = await service.inscribirOCambiarGrupoEstudiante({
       estudianteId: 'EST-01',
       grupoDestinoId: 'GRP-05',
       actorRol: 'ACUDIENTE',
@@ -397,8 +400,10 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
   // PRUEBAS HU-3.5: CALENDARIO CONSOLIDADO, SEGMENTACIÓN POR ROL Y API-M3-05
   // ==========================================================================
 
-  it('HU-3.5: debe exponer API-M3-05 en obtenerEventosCalendario() consolidando entrenamientos, competencias (DEP-M4-01) y eventos globales', () => {
-    const eventosAdmin = service.obtenerEventosCalendario('Bearer mock-jwt-admin');
+  it('HU-3.5: debe exponer API-M3-05 en obtenerEventosCalendario() consolidando entrenamientos, competencias (DEP-M4-01) y eventos globales', async () => {
+    const eventosAdmin = await service.obtenerEventosCalendario(
+      'Bearer mock-jwt-admin',
+    );
     expect(eventosAdmin.length).toBeGreaterThan(5);
 
     for (const ev of eventosAdmin) {
@@ -417,9 +422,9 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
     );
   });
 
-  it('HU-3.5: debe segmentar los entrenamientos del calendario según el rol y pertenencia a grupo del usuario autenticado (DEP-M1-01)', () => {
+  it('HU-3.5: debe segmentar los entrenamientos del calendario según el rol y pertenencia a grupo del usuario autenticado (DEP-M1-01)', async () => {
     // Estudiante menor EST-01 pertenece solo a GRP-01
-    const eventosEstudiante = service.obtenerEventosCalendario(
+    const eventosEstudiante = await service.obtenerEventosCalendario(
       'Bearer mock-jwt-estudiante-menor',
     );
     const entrenamientosEstudiante = eventosEstudiante.filter(
@@ -431,7 +436,8 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
     ).toBe(true);
 
     // Profesor PROF-04 (Luis Rojas) solo tiene asignado GRP-03
-    const eventosProfesor = service.obtenerEventosCalendario('Bearer PROF-04');
+    const eventosProfesor =
+      await service.obtenerEventosCalendario('Bearer PROF-04');
     const entrenamientosProfesor = eventosProfesor.filter(
       (e) => e.tipo === 'ENTRENAMIENTO',
     );
@@ -440,9 +446,9 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
     ).toBe(true);
   });
 
-  it('HU-3.5: debe restringir la creación, edición y anulación de eventos globales exclusivamente al rol ADMIN', () => {
+  it('HU-3.5: debe restringir la creación, edición y anulación de eventos globales exclusivamente al rol ADMIN', async () => {
     // Un estudiante o profesor NO puede crear eventos globales
-    expect(() =>
+    await expect(
       service.crearEventoGlobal(
         {
           titulo: 'Evento No Autorizado',
@@ -452,10 +458,10 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
         },
         'Bearer mock-jwt-estudiante-menor',
       ),
-    ).toThrow(ForbiddenException);
+    ).rejects.toThrow(ForbiddenException);
 
     // ADMIN sí puede crear, editar y anular eventos globales
-    const creado = service.crearEventoGlobal(
+    const creado = await service.crearEventoGlobal(
       {
         titulo: 'Clínica Internacional de Velocidad',
         inicio: '2026-10-22T09:00:00Z',
@@ -467,14 +473,14 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
     expect(creado.eventoId).toBeDefined();
     expect(creado.tipo).toBe('EVENTO_INSTITUCIONAL');
 
-    const editado = service.actualizarEventoGlobal(
+    const editado = await service.actualizarEventoGlobal(
       creado.eventoId,
       { titulo: 'Clínica Internacional de Velocidad (Actualizada)' },
       'Bearer mock-jwt-admin',
     );
     expect(editado.titulo).toContain('Actualizada');
 
-    const anulado = service.anularEventoGlobal(
+    const anulado = await service.anularEventoGlobal(
       creado.eventoId,
       'Bearer mock-jwt-admin',
     );
