@@ -7,7 +7,7 @@ import {
   Pestanas,
 } from '../../../shared/ui/componentes.tsx'
 import { useSesion } from '../../../shared/sesion/use-sesion.ts'
-import { formatoCop, formatoFecha, formatoMesAnio, hoyEnClub, leerPesos } from '../../../shared/utils/formato.ts'
+import { formatoCop, formatoFecha, hoyEnClub, leerPesos } from '../../../shared/utils/formato.ts'
 import { enlace } from '../../../shared/utils/use-ruta.ts'
 import {
   cobrosPendientes,
@@ -29,6 +29,7 @@ import {
   type PatinadorM5,
   type ValoresTransaccion,
 } from '../types/m5.types.ts'
+import { nombreCobro } from '../utils/textos-pagos.ts'
 import { aDatosTransaccion, erroresTransaccion } from '../utils/validar-transaccion.ts'
 import { CamposTransaccion } from './campos-transaccion.tsx'
 import { DatosPatinador, SelectorPatinador } from './selector-patinador.tsx'
@@ -226,11 +227,6 @@ function PagoRegistrado({
   )
 }
 
-/** «noviembre de 2026» para mensualidades; la descripción para los demás cobros. */
-function textoCobro(cobro: CobroPendiente): string {
-  return cobro.periodo ? formatoMesAnio(cobro.periodo) : (cobro.descripcion ?? cobro.concepto)
-}
-
 /** RF-M5-09: pago total o parcial de un cobro con saldo. */
 function PagoCobro({ patinador, alTerminar }: { patinador: PatinadorM5; alTerminar: () => void }) {
   const hoy = hoyEnClub()
@@ -319,14 +315,16 @@ function PagoCobro({ patinador, alTerminar }: { patinador: PatinadorM5; alTermin
                 <input className="vl-radio" type="radio" name="cobro" checked={c.id === cobroId} onChange={() => setCobroId(c.id)} />
                 <span>
                   <span className="vl-text-label">
-                    {textoCobro(c)} · saldo {formatoCop(c.saldo)}
+                    {nombreCobro(c)} · saldo {formatoCop(c.saldo)}
                   </span>{' '}
                   {c.vencido && <Insignia entidad="cartera" estado="vencido" />}
                   <br />
                   <span className="vl-text-caption">
                     Valor {formatoCop(c.valor)}
-                    {c.pagado > 0 && ` · abonado ${formatoCop(c.pagado)}`} · fecha límite {formatoFecha(c.fechaLimite)} · vencido
-                    desde {formatoFecha(c.vencidoDesde)}
+                    {c.pagado > 0 && ` · abonado ${formatoCop(c.pagado)}`} · fecha límite {formatoFecha(c.fechaLimite)}
+                    {c.vencido
+                      ? ` · vencido desde el ${formatoFecha(c.vencidoDesde)}`
+                      : ` · pasa a «Vencido» el ${formatoFecha(c.vencidoDesde)}`}
                   </span>
                 </span>
               </label>
@@ -338,23 +336,39 @@ function PagoCobro({ patinador, alTerminar }: { patinador: PatinadorM5; alTermin
 
       {cobro && (
         <>
-          <Campo etiqueta="Monto (COP)" id="monto" obligatorio error={intentado ? errorMonto : null}>
-            <input
-              id="monto"
-              className="vl-input vl-input--numeric"
-              inputMode="numeric"
-              placeholder="$ 0"
-              value={montoTexto}
-              onChange={(evento) => setMontoTexto(evento.target.value)}
-              onBlur={() => monto !== null && setMontoTexto(formatoCop(monto))}
-              aria-invalid={intentado && errorMonto ? true : undefined}
-            />
+          <Campo
+            etiqueta="Monto (COP)"
+            id="monto"
+            obligatorio
+            ayuda="Puede ser el saldo completo o un abono parcial."
+            error={intentado ? errorMonto : null}
+          >
+            <div className="app-campo-accion">
+              <input
+                id="monto"
+                className="vl-input vl-input--numeric"
+                inputMode="numeric"
+                placeholder="$ 0"
+                value={montoTexto}
+                onChange={(evento) => setMontoTexto(evento.target.value)}
+                onBlur={() => monto !== null && setMontoTexto(formatoCop(monto))}
+                aria-invalid={intentado && errorMonto ? true : undefined}
+              />
+              <button
+                className="vl-button vl-button--secondary"
+                type="button"
+                aria-label={`Usar el saldo completo como monto (${formatoCop(cobro.saldo)})`}
+                onClick={() => setMontoTexto(formatoCop(cobro.saldo))}
+              >
+                Saldo completo
+              </button>
+            </div>
           </Campo>
           <CamposTransaccion valores={transaccion} alCambiar={setTransaccion} hoy={hoy} errores={intentado ? errores : {}} />
           <ListaDatos
             filas={[
               ['Saldo actual', formatoCop(cobro.saldo)],
-              ['Este pago', `− ${formatoCop(monto ?? 0)}`],
+              ['Este pago', monto !== null && monto > 0 ? `− ${formatoCop(monto)}` : '—'],
               [
                 'Saldo restante',
                 `${formatoCop(Math.max(cobro.saldo - (monto ?? 0), 0))}${monto !== null && monto > 0 && monto < cobro.saldo ? ' (pago parcial)' : ''}`,

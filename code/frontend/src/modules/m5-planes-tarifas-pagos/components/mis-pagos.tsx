@@ -57,9 +57,6 @@ export function MisPagos() {
     <div className="app-page">
       <header className="app-head">
         <div className="vl-stack">
-          <nav className="vl-breadcrumb" aria-label="Ruta">
-            <span>Pagos</span>
-          </nav>
           <h1>{titulo}</h1>
           <p className="vl-text-body-sm">
             {esAcudiente
@@ -158,6 +155,13 @@ function CuentaDelPatinador({ patinador, esAcudiente }: { patinador: PatinadorM5
         <div>
           <dt>{esAcudiente ? 'Plan' : 'Mi plan'}</dt>
           <dd className="app-tablero__texto">{cuenta.plan?.nombre ?? 'Sin plan asignado'}</dd>
+          {!cuenta.plan && (
+            <dd className="vl-text-caption">
+              <a className="vl-link" href={enlace(puedeCambiarPlan ? 'asignar-plan' : 'oferta-planes')}>
+                {puedeCambiarPlan ? 'Elegir un plan' : 'Ver los planes de la escuela'}
+              </a>
+            </dd>
+          )}
           {cuenta.plan && (
             <dd className="vl-text-caption">
               {cuenta.plan.tarifa !== null &&
@@ -173,7 +177,11 @@ function CuentaDelPatinador({ patinador, esAcudiente }: { patinador: PatinadorM5
         {pendientes.length === 0 ? (
           <div className="vl-card vl-stack">
             <p className="vl-text-heading-h5">{esAcudiente ? `${nombreCorto} no tiene cobros pendientes` : 'No tienes cobros pendientes'}</p>
-            <p className="vl-text-body-sm">Los cobros mensuales se generan el primer día de cada mes.</p>
+            <p className="vl-text-body-sm">
+              {cuenta.plan
+                ? 'Las mensualidades se generan el día 1 de cada mes y se pagan hasta el día 5.'
+                : 'Los cobros aparecen cuando hay un plan asignado.'}
+            </p>
           </div>
         ) : (
           <div className="vl-table-wrap">
