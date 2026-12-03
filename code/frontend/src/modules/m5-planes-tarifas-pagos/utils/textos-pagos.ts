@@ -1,12 +1,15 @@
 import { formatoMesAnio } from '../../../shared/utils/formato.ts'
 import { MEDIOS_PAGO, type PagoHistorial } from '../types/m5.types.ts'
 
+/** «Noviembre de 2026»: el mes con mayúscula inicial, para cuando abre una etiqueta o un valor. */
+export function mesAnio(iso: string): string {
+  const texto = formatoMesAnio(iso)
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
+}
+
 /** «Noviembre de 2026» para mensualidades; la descripción para los demás cobros. */
 export function nombreCobro(cobro: { concepto: string; descripcion: string | null; periodo: string | null }): string {
-  if (cobro.concepto === 'MENSUALIDAD' && cobro.periodo) {
-    const texto = formatoMesAnio(cobro.periodo)
-    return texto.charAt(0).toUpperCase() + texto.slice(1)
-  }
+  if (cobro.concepto === 'MENSUALIDAD' && cobro.periodo) return mesAnio(cobro.periodo)
   return cobro.descripcion ?? cobro.concepto
 }
 

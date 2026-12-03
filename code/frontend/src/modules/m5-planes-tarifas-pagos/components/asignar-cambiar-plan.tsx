@@ -33,6 +33,8 @@ import {
 } from '../utils/estimacion-cobros.ts'
 import { DatosPatinador, SelectorPatinador } from './selector-patinador.tsx'
 import { usePatinadores } from './use-patinadores.ts'
+import { mesAnio } from '../utils/textos-pagos.ts'
+import { PERMISOS_M2 } from '../../m2-gestion-deportiva/types/m2.types.ts'
 
 type Pestana = 'asignar' | 'cambiar'
 
@@ -164,6 +166,7 @@ function FormularioAsignar({
   alTerminar: () => void
 }) {
   const hoy = hoyEnClub()
+  const { tienePermiso } = useSesion()
   const [planId, setPlanId] = useState<number | null>(null)
   const [fechaInicio, setFechaInicio] = useState(hoy)
   const [dialogo, setDialogo] = useState(false)
@@ -199,8 +202,15 @@ function FormularioAsignar({
     <section className="vl-card vl-stack" aria-labelledby="titulo-plan">
       <h2 id="titulo-plan" className="vl-text-heading-h4">Plan</h2>
       {sinAcudiente && (
-        <Alerta tono="error" titulo="Asocia un acudiente antes de asignar un plan">
-          <p>El patinador es menor de edad y no tiene acudiente asociado (RF-M2-04).</p>
+        <Alerta tono="warning" titulo={`${patinador.nombre} necesita un acudiente`}>
+          <p>
+            Es menor de edad y aún no tiene acudiente asociado. Asócialo primero; después podrás asignarle el plan.{' '}
+            {tienePermiso(PERMISOS_M2.acudienteGestionar) ? (
+              <a className="vl-link" href={enlace('m2-asociaciones')}>Asociar un acudiente</a>
+            ) : (
+              'Pídeselo a la administración de la escuela.'
+            )}
+          </p>
         </Alerta>
       )}
       <div className="vl-radio-group" role="radiogroup" aria-labelledby="titulo-plan">
@@ -308,12 +318,12 @@ function resumenCobros(plan: PlanOfertado, tarifa: number, fechaInicio: string):
   return [
     [
       dias < 30 ? 'Primer cobro mensual (prorrateado)' : 'Primer cobro mensual',
-      `${formatoMesAnio(fechaInicio)} · ${formatoCop(valorPrimeraMensualidad(tarifa, fechaInicio))}` +
+      `${mesAnio(fechaInicio)} · ${formatoCop(valorPrimeraMensualidad(tarifa, fechaInicio))}` +
         (dias < 30 ? ` (${dias}/30 días). Se paga al ingresar.` : ''),
     ],
     [
       'Mes siguiente',
-      `${formatoMesAnio(siguiente)} · ${formatoCop(tarifa)} · pagar hasta el ${formatoFecha(diaDelMes(siguiente, plan.diaLimitePago ?? 5))}`,
+      `${mesAnio(siguiente)} · ${formatoCop(tarifa)} · pagar hasta el ${formatoFecha(diaDelMes(siguiente, plan.diaLimitePago ?? 5))}`,
     ],
   ]
 }
@@ -341,7 +351,7 @@ function ResultadoAsignado({
             ? ([
                 [
                   'Primer cobro',
-                  `${formatoMesAnio(primerCobro.periodo)} · ${formatoCop(primerCobro.valor)} (${primerCobro.diasCobrados}/30 días) · ` +
+                  `${mesAnio(primerCobro.periodo)} · ${formatoCop(primerCobro.valor)} (${primerCobro.diasCobrados}/30 días) · ` +
                     `pagar hasta el ${formatoFecha(primerCobro.fechaLimite)}; pasa a «Vencido» desde el ${formatoFecha(primerCobro.vencidoDesde)}`,
                 ],
               ] as [string, string][])
@@ -350,7 +360,7 @@ function ResultadoAsignado({
             ? ([
                 [
                   'Mes siguiente',
-                  `${formatoMesAnio(siguienteCobro.periodo)} · ${formatoCop(siguienteCobro.valor)} · pagar hasta el ` +
+                  `${mesAnio(siguienteCobro.periodo)} · ${formatoCop(siguienteCobro.valor)} · pagar hasta el ` +
                     `${formatoFecha(siguienteCobro.fechaLimite)}; pasa a «Vencido» desde el ${formatoFecha(siguienteCobro.vencidoDesde)}`,
                 ],
               ] as [string, string][])
@@ -461,7 +471,7 @@ function FormularioCambiar({
             filas={[
               [
                 'Próximo cobro',
-                `${formatoMesAnio(resultado.proximoCobro.periodo)} · ${formatoCop(resultado.proximoCobro.valor)} · pagar hasta el ` +
+                `${mesAnio(resultado.proximoCobro.periodo)} · ${formatoCop(resultado.proximoCobro.valor)} · pagar hasta el ` +
                   `${formatoFecha(resultado.proximoCobro.fechaLimite)}; pasa a «Vencido» desde el ${formatoFecha(resultado.proximoCobro.vencidoDesde)}`,
               ],
             ]}
@@ -523,7 +533,7 @@ function FormularioCambiar({
               [
                 'Próximo cobro',
                 plan.periodicidad === 'MENSUAL'
-                  ? `${formatoMesAnio(rigeDesde)} · ${formatoCop(plan.tarifa.valor)} · pagar hasta el ${formatoFecha(diaDelMes(rigeDesde, plan.diaLimitePago ?? 5))}`
+                  ? `${mesAnio(rigeDesde)} · ${formatoCop(plan.tarifa.valor)} · pagar hasta el ${formatoFecha(diaDelMes(rigeDesde, plan.diaLimitePago ?? 5))}`
                   : 'Se paga cada sesión en la sede.',
               ],
             ]}

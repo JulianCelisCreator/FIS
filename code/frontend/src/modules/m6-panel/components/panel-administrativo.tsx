@@ -3,6 +3,8 @@ import { Alerta, Campo } from '../../../shared/ui/componentes.tsx'
 import { Icono } from '../../../shared/ui/icono.tsx'
 import { formatoCop, formatoFecha, hoyEnClub } from '../../../shared/utils/formato.ts'
 import { enlace } from '../../../shared/utils/use-ruta.ts'
+import { detallePolizaEscuela } from '../../m1-usuarios-acceso/services/polizas.service.ts'
+import type { PolizaEscuela } from '../../m1-usuarios-acceso/types/polizas.types.ts'
 import { validarRango, type ErroresRango } from '../../m6-reportes/types/reportes.types.ts'
 import { consultarPanel } from '../services/panel.service.ts'
 import type { PanelAdministrativo as DatosPanel } from '../types/panel.types.ts'
@@ -25,6 +27,7 @@ const ICONOS: Record<string, ReactNode> = {
   ingresos: <><path d="M4 19V5M4 19h16" /><path d="M7 15l4-4 3 3 5-6" /></>,
   inventario: <><path d="M4 8l8-4 8 4v8l-8 4-8-4V8z" /><path d="M4 8l8 4 8-4M12 12v8" /></>,
   pago: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z" /><path d="M9 8h6M9 12h6" /></>,
+  poliza: <><path d="M12 3l7 3v5c0 4.4-3 8.1-7 9-4-.9-7-4.6-7-9V6l7-3z" /><path d="M9 12l2 2 4-4" /></>,
   reporte: <><path d="M4 4h16v16H4z" /><path d="M8 16v-5M12 16V8M16 16v-3" /></>,
   flecha: <path d="M5 12h14M13 6l6 6-6 6" />,
   actualizar: <><path d="M20 12a8 8 0 1 1-2.3-5.7" /><path d="M20 4v4h-4" /></>,
@@ -159,6 +162,9 @@ export function PanelAdministrativo() {
   const [panel, setPanel] = useState<DatosPanel | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [cargando, setCargando] = useState(true)
+  const [polizaEscuela, setPolizaEscuela] = useState<PolizaEscuela | null>(null)
+  const [cargandoPolizaEscuela, setCargandoPolizaEscuela] = useState(true)
+  const [errorPolizaEscuela, setErrorPolizaEscuela] = useState<string | null>(null)
   const ultimaSolicitud = useRef(0)
 
   const mostrar = (peticion: Promise<DatosPanel>) => {
@@ -177,8 +183,24 @@ export function PanelAdministrativo() {
       })
   }
 
+  const solicitarPolizaEscuela = () =>
+    detallePolizaEscuela()
+      .then((detalle) => {
+        setPolizaEscuela(detalle.polizaActual)
+        setErrorPolizaEscuela(null)
+      })
+      .catch((e: Error) => setErrorPolizaEscuela(e.message))
+      .finally(() => setCargandoPolizaEscuela(false))
+
+  const cargarPolizaEscuela = () => {
+    setCargandoPolizaEscuela(true)
+    setErrorPolizaEscuela(null)
+    void solicitarPolizaEscuela()
+  }
+
   useEffect(() => {
     void mostrar(consultarPanel())
+    void solicitarPolizaEscuela()
   }, [])
 
   const recalcular = (evento: FormEvent) => {
@@ -196,9 +218,30 @@ export function PanelAdministrativo() {
     setCargando(true)
     setError(null)
     void mostrar(consultarPanel(panel?.desde, panel?.hasta))
+    cargarPolizaEscuela()
   }
 
   const pendientes = panel ? construirPendientes(panel) : []
+  const estadoPolizaEscuela =
+    errorPolizaEscuela
+      ? 'Sin consultar'
+      : cargandoPolizaEscuela
+        ? '…'
+        : !polizaEscuela
+          ? 'Sin registrar'
+          : polizaEscuela.estado === 'VIGENTE'
+            ? 'Vigente'
+            : polizaEscuela.estado === 'VENCIDA'
+              ? 'Vencida'
+              : 'Pendiente'
+  const notaPolizaEscuela =
+    errorPolizaEscuela
+      ? 'No se pudo consultar; abre para revisar'
+      : !polizaEscuela
+        ? 'Registrar una póliza para toda la escuela'
+        : polizaEscuela.estado === 'VIGENTE'
+          ? `Cubre hasta ${formatoFecha(polizaEscuela.vigenteHasta)}`
+          : `Vigencia: ${formatoFecha(polizaEscuela.vigenteDesde)} – ${formatoFecha(polizaEscuela.vigenteHasta)}`
 
   return (
     <div className="app-page">
@@ -352,6 +395,11 @@ export function PanelAdministrativo() {
             <dl className="app-panel-kpis" aria-busy={cargando || undefined}>
               <Indicador icono="patinadores" etiqueta="Patinadores activos"
                 valor={numero.format(panel.patinadoresActivos)} nota="en el registro de patinadores" />
+              <Indicador icono="poliza" etiqueta="Póliza de la escuela"
+                valor={estadoPolizaEscuela}
+                alerta={!errorPolizaEscuela && !cargandoPolizaEscuela && polizaEscuela?.estado !== 'VIGENTE'}
+                nota={notaPolizaEscuela}
+                href={enlace('poliza-escuela')} />
               <Indicador icono="grupos" etiqueta="Grupos activos"
                 valor={numero.format(panel.gruposActivos)}
                 nota={panel.gruposActivos === 0 ? 'aún no hay grupos registrados' : 'en todas las sedes'} />

@@ -359,7 +359,10 @@ CREATE TABLE poliza (
   numero_poliza   TEXT NOT NULL,
   vigente_desde   DATE NOT NULL,
   vigente_hasta   DATE NOT NULL,
-  archivo_url     TEXT,                      -- adjunto (PDF o imagen)
+  archivo_url     TEXT,                      -- clave privada del adjunto (PDF o imagen)
+  archivo_nombre  TEXT,                      -- nombre original del archivo
+  archivo_tipo    TEXT,                      -- MIME del archivo
+  archivo_tamano  INTEGER CHECK (archivo_tamano IS NULL OR archivo_tamano > 0),
   estado_revision TEXT NOT NULL DEFAULT 'PENDIENTE'
                   CHECK (estado_revision IN ('PENDIENTE','APROBADA','RECHAZADA')),
   revisada_por    BIGINT REFERENCES usuario(id),   -- Fisioterapeuta (M4-07)
@@ -376,20 +379,40 @@ CREATE INDEX poliza_patinador_idx ON poliza (patinador_id, vigente_hasta DESC);
 COMMENT ON TABLE poliza IS
   '[M1] Pólizas médicas del patinador (M1-10). Se guardan todas: «reemplazar» agrega una nueva. M4-07 valida que haya una vigente. La revisión del Fisioterapeuta no tiene RF propio (REQUIREMENTS §7, punto 4); los campos de revisión quedan listos por si se confirma.';
 
+CREATE TABLE poliza_escuela (
+  id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  aseguradora    TEXT NOT NULL,
+  numero_poliza  TEXT NOT NULL,
+  vigente_desde  DATE NOT NULL,
+  vigente_hasta  DATE NOT NULL,
+  archivo_url    TEXT,
+  archivo_nombre TEXT,
+  archivo_tipo   TEXT,
+  archivo_tamano INTEGER CHECK (archivo_tamano IS NULL OR archivo_tamano > 0),
+  registrado_por BIGINT REFERENCES usuario(id),
+  creado_en      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CHECK (vigente_hasta >= vigente_desde)
+);
+CREATE INDEX poliza_escuela_vigencia_idx ON poliza_escuela (vigente_hasta DESC, creado_en DESC);
+COMMENT ON TABLE poliza_escuela IS
+  '[M1] Póliza médica global de la escuela (M1-10). Cubre a los patinadores que no tengan una póliza personal vigente; registrarla actualiza el estado de todos los estudiantes de la escuela. Se conserva el historial.';
+
 
 -- =============================================================================
 -- 4. M3 · GRUPOS, HORARIOS Y PROGRAMACIÓN
 -- =============================================================================
 
 CREATE TABLE sede (
-  id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  nombre         TEXT NOT NULL UNIQUE,
-  direccion      TEXT NOT NULL,
-  ciudad         TEXT NOT NULL DEFAULT 'Bogotá',
-  telefono       TEXT,
-  activa         BOOLEAN NOT NULL DEFAULT true,
-  creado_en      TIMESTAMPTZ NOT NULL DEFAULT now(),
-  actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now()
+  id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  nombre              TEXT NOT NULL UNIQUE,
+  pista               TEXT NOT NULL DEFAULT 'Pista principal',
+  aforo_maximo_fisico SMALLINT NOT NULL DEFAULT 25 CHECK (aforo_maximo_fisico > 0),
+  direccion           TEXT NOT NULL,
+  ciudad              TEXT NOT NULL DEFAULT 'Bogotá',
+  telefono            TEXT,
+  activa              BOOLEAN NOT NULL DEFAULT true,
+  creado_en           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  actualizado_en      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 COMMENT ON TABLE sede IS '[M3] Sedes del club (M3-01).';
 
@@ -1029,21 +1052,25 @@ SELECT pt.id AS patinador_id,
        (age(current_date, pt.fecha_nacimiento) < interval '18 years') AS es_menor,
        EXISTS (SELECT 1 FROM autorizacion_acudiente a
                WHERE a.patinador_id = pt.id AND a.revocada_en IS NULL)  AS tiene_autorizacion,
-       EXISTS (SELECT 1 FROM poliza po
-               WHERE po.patinador_id = pt.id AND po.estado_revision <> 'RECHAZADA'
-                 AND current_date BETWEEN po.vigente_desde AND po.vigente_hasta) AS tiene_poliza_vigente,
+       (EXISTS (SELECT 1 FROM poliza po
+                WHERE po.patinador_id = pt.id AND po.estado_revision = 'APROBADA'
+                  AND current_date BETWEEN po.vigente_desde AND po.vigente_hasta)
+        OR EXISTS (SELECT 1 FROM poliza_escuela pe
+                   WHERE current_date BETWEEN pe.vigente_desde AND pe.vigente_hasta)) AS tiene_poliza_vigente,
        CASE
          WHEN age(current_date, pt.fecha_nacimiento) >= interval '18 years' THEN 'HABILITADO'
          WHEN EXISTS (SELECT 1 FROM autorizacion_acudiente a
                       WHERE a.patinador_id = pt.id AND a.revocada_en IS NULL)
-          AND EXISTS (SELECT 1 FROM poliza po
-                      WHERE po.patinador_id = pt.id AND po.estado_revision <> 'RECHAZADA'
-                        AND current_date BETWEEN po.vigente_desde AND po.vigente_hasta) THEN 'HABILITADO'
+          AND (EXISTS (SELECT 1 FROM poliza po
+                       WHERE po.patinador_id = pt.id AND po.estado_revision = 'APROBADA'
+                         AND current_date BETWEEN po.vigente_desde AND po.vigente_hasta)
+               OR EXISTS (SELECT 1 FROM poliza_escuela pe
+                          WHERE current_date BETWEEN pe.vigente_desde AND pe.vigente_hasta)) THEN 'HABILITADO'
          ELSE 'BLOQUEADO'
        END AS estado_perfil
 FROM patinador pt;
 COMMENT ON VIEW v_perfil_patinador IS
-  '[M1] Edad, autorización, póliza vigente y estado Bloqueado/Habilitado del perfil (M1-09, M1-10). M4 la usa para validar póliza y autorización (M4-07, M4-09).';
+  '[M1] Edad, autorización, póliza vigente y estado Bloqueado/Habilitado del perfil (M1-09, M1-10). La póliza puede ser personal del patinador o la global de la escuela. M4 la usa para validar póliza y autorización (M4-07, M4-09).';
 
 -- [M3] Ocupación de cada grupo y alerta de aforo.
 CREATE VIEW v_ocupacion_grupo AS
@@ -1141,6 +1168,10 @@ INSERT INTO permiso (codigo, modulo, descripcion) VALUES
   ('M2_ACUDIENTE_GESTIONAR', 'M2', 'Asociar perfiles existentes de patinador y acudiente (HU-M2-03)'),
   ('M2_NIVEL_GESTIONAR',     'M2', 'Crear, editar y desactivar niveles de patinaje (HU-M2-04)'),
   ('M2_NIVEL_CONSULTAR',     'M2', 'Consultar el nivel actual de un patinador (HU-M2-05)'),
+  ('M3_GRUPO_GESTIONAR',      'M3', 'Crear, editar, desactivar grupos y asignar profesores (HU-3.1, HU-3.2)'),
+  ('M3_HORARIO_GESTIONAR',    'M3', 'Programar, reprogramar y anular horarios y eventos globales (HU-3.3, HU-3.5)'),
+  ('M3_GRUPO_CAMBIAR',        'M3', 'Seleccionar o cambiar de grupo de entrenamiento (HU-3.4)'),
+  ('M3_CALENDARIO_CONSULTAR', 'M3', 'Consultar el calendario consolidado según rol (HU-3.5)'),
   ('M5_PLAN_GESTIONAR',        'M5', 'Crear, editar y desactivar planes; registrar tarifas (M5-01 a M5-04)'),
   ('M5_PLAN_CONSULTAR',        'M5', 'Consultar planes y tarifas vigentes (M5-05)'),
   ('M5_PLAN_ASIGNAR',          'M5', 'Asignar o cambiar el plan de un patinador (M5-06, M5-07)'),
@@ -1191,5 +1222,20 @@ WHERE usuario.correo = 'contador@m6.local' AND rol.codigo = 'CONTADOR';
 INSERT INTO rol_permiso (rol_id, permiso_id)
 SELECT r.id, p.id FROM rol r JOIN permiso p ON p.codigo = 'M2_NIVEL_CONSULTAR'
 WHERE r.codigo IN ('PATINADOR','ACUDIENTE');
+
+-- Permisos de M3 para Profesor, Acudiente y Patinador (Administrador ya recibe todos por CROSS JOIN).
+INSERT INTO rol_permiso (rol_id, permiso_id)
+SELECT r.id, p.id FROM rol r JOIN permiso p ON p.codigo = 'M3_CALENDARIO_CONSULTAR'
+WHERE r.codigo = 'PROFESOR';
+
+INSERT INTO rol_permiso (rol_id, permiso_id)
+SELECT r.id, p.id FROM rol r JOIN permiso p ON p.codigo IN ('M3_GRUPO_CAMBIAR','M3_CALENDARIO_CONSULTAR')
+WHERE r.codigo IN ('ACUDIENTE','PATINADOR');
+
+-- Sedes base del club para M3.
+INSERT INTO sede (nombre, pista, aforo_maximo_fisico, direccion, ciudad, activa) VALUES
+  ('Norte',      'Pista 1 · Norte',              25, 'Calle 170 # 45-20', 'Bogotá', true),
+  ('Sur',        'Pista 2 · Sur',                20, 'Av. Boyacá # 24S',  'Bogotá', true),
+  ('El Salitre', 'Pista Principal - El Salitre', 30, 'Calle 63 # 68-95',  'Bogotá', true);
 
 COMMIT;

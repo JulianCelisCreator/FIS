@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useSesion } from '../../../shared/sesion/use-sesion.ts'
 import {
   Alerta,
   Campo,
@@ -8,9 +9,11 @@ import {
 } from '../../../shared/ui/componentes.tsx'
 import {
   inscribirOCambiarGrupoM3,
+  listarPerfilesAutogestionM3,
   obtenerCatalogosGruposM3,
   obtenerContextoAutogestionM3,
   obtenerEstudiantesDeGrupoM3,
+  type PerfilAutogestionResumenM3,
 } from '../services/m3-grupos.service.ts'
 import {
   CATALOGOS_M3_FALLBACK,
@@ -85,7 +88,10 @@ type Aviso = { tono: 'success' | 'warning' | 'error' | 'info'; titulo?: string; 
  * liberación inmediata del cupo anterior y consulta de estudiantes por grupo (API-M3-04).
  */
 export function SeleccionCambioGrupo() {
+  const { sesion: sesionRealM1 } = useSesion()
   const [catalogos, setCatalogos] = useState<CatalogosConfiguracionM3>(CATALOGOS_M3_FALLBACK)
+  const [perfilesReales, setPerfilesReales] = useState<PerfilAutogestionResumenM3[]>([])
+  const [estudianteRealSeleccionado, setEstudianteRealSeleccionado] = useState<string>('')
   const [escenarioClave, setEscenarioClave] = useState<string>('acudiente-sofia')
   const [contexto, setContexto] = useState<ContextoAutogestionGrupoM3 | null>(null)
   const [filtroSede, setFiltroSede] = useState<string>('')
@@ -97,11 +103,56 @@ export function SeleccionCambioGrupo() {
   const [procesando, setProcesando] = useState(false)
   const [aviso, setAviso] = useState<Aviso>(null)
 
+  useEffect(() => {
+    if (!sesionRealM1) return
+    let vigente = true
+    listarPerfilesAutogestionM3().then((lista) => {
+      if (!vigente) return
+      const esSoloAcudiente =
+        sesionRealM1.roles.includes('ACUDIENTE') &&
+        !sesionRealM1.roles.includes('ADMINISTRADOR')
+      const filtrados = esSoloAcudiente
+        ? lista.filter((p) => p.acudienteId === String(sesionRealM1.id))
+        : lista
+      const efectivos = filtrados.length > 0 ? filtrados : lista
+      setPerfilesReales(efectivos)
+      if (efectivos[0]) {
+        setEstudianteRealSeleccionado((actual) =>
+          efectivos.some((p) => p.estudianteId === actual)
+            ? actual
+            : efectivos[0].estudianteId,
+        )
+      }
+    })
+    return () => {
+      vigente = false
+    }
+  }, [sesionRealM1])
+
   const escenarioActual =
     ESCENARIOS_SIMULACION_HU34.find((e) => e.clave === escenarioClave) ??
     ESCENARIOS_SIMULACION_HU34[0]
 
-  const { estudianteId, actorRol, acudienteId } = escenarioActual
+  const perfilRealActual = perfilesReales.find(
+    (p) => p.estudianteId === estudianteRealSeleccionado,
+  )
+  const usarContextoReal = Boolean(sesionRealM1 && perfilRealActual)
+
+  const estudianteId = usarContextoReal
+    ? perfilRealActual!.estudianteId
+    : escenarioActual.estudianteId
+  const actorRol: 'ESTUDIANTE' | 'ACUDIENTE' = usarContextoReal
+    ? sesionRealM1!.roles.includes('PATINADOR') &&
+      !sesionRealM1!.roles.includes('ACUDIENTE') &&
+      !sesionRealM1!.roles.includes('ADMINISTRADOR')
+      ? 'ESTUDIANTE'
+      : 'ACUDIENTE'
+    : escenarioActual.actorRol
+  const acudienteId = usarContextoReal
+    ? actorRol === 'ACUDIENTE'
+      ? (perfilRealActual!.acudienteId ?? String(sesionRealM1!.id))
+      : undefined
+    : escenarioActual.acudienteId
 
   useEffect(() => {
     Promise.all([
@@ -204,27 +255,51 @@ export function SeleccionCambioGrupo() {
 
         {/* Selector de contexto Estudiante / Acudiente (PlayerContextSwitcher) */}
         <div className="app-viendo-a">
-          <Campo
-            etiqueta="Simulador de sesión (DEP-M1-01 / DEP-M1-03)"
-            id="cambio-contexto-actor"
-          >
-            <select
+          {usarContextoReal && sesionRealM1 ? (
+            <Campo
+              etiqueta={`Patinador · Sesión M1 (${sesionRealM1.nombre})`}
               id="cambio-contexto-actor"
-              className="vl-select"
-              value={escenarioClave}
-              onChange={(e) => {
-                setEscenarioClave(e.target.value)
-                setGrupoPorConfirmar(null)
-                setAviso(null)
-              }}
             >
-              {ESCENARIOS_SIMULACION_HU34.map((esc) => (
-                <option key={esc.clave} value={esc.clave}>
-                  {esc.etiqueta}
-                </option>
-              ))}
-            </select>
-          </Campo>
+              <select
+                id="cambio-contexto-actor"
+                className="vl-select"
+                value={estudianteRealSeleccionado}
+                onChange={(e) => {
+                  setEstudianteRealSeleccionado(e.target.value)
+                  setGrupoPorConfirmar(null)
+                  setAviso(null)
+                }}
+              >
+                {perfilesReales.map((p) => (
+                  <option key={p.estudianteId} value={p.estudianteId}>
+                    {p.nombreCompleto} ({p.edad} años · {p.nombrePlan})
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          ) : (
+            <Campo
+              etiqueta="Simulador de sesión (DEP-M1-01 / DEP-M1-03)"
+              id="cambio-contexto-actor"
+            >
+              <select
+                id="cambio-contexto-actor"
+                className="vl-select"
+                value={escenarioClave}
+                onChange={(e) => {
+                  setEscenarioClave(e.target.value)
+                  setGrupoPorConfirmar(null)
+                  setAviso(null)
+                }}
+              >
+                {ESCENARIOS_SIMULACION_HU34.map((esc) => (
+                  <option key={esc.clave} value={esc.clave}>
+                    {esc.etiqueta}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          )}
         </div>
       </header>
 

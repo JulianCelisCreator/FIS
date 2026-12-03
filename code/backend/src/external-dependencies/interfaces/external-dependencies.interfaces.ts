@@ -148,41 +148,62 @@ export interface DisponibilidadPersonalM6 {
 export const PUERTO_M1_USUARIOS = 'PUERTO_M1_USUARIOS';
 export interface IPuertoM1Usuarios {
   /** DEP-M1-01 */
-  validarSesion(authorizationHeader?: string): SesionUsuarioM1;
-  listarSesionesDisponibles(): SesionUsuarioM1[];
+  validarSesion(
+    authorizationHeader?: string,
+    cookieHeader?: string,
+  ): Promise<SesionUsuarioM1> | SesionUsuarioM1;
+  listarSesionesDisponibles(): Promise<SesionUsuarioM1[]> | SesionUsuarioM1[];
   /** DEP-M1-02 */
-  listarProfesoresActivos(): ProfesorActivoM1[];
+  listarProfesoresActivos(): Promise<ProfesorActivoM1[]> | ProfesorActivoM1[];
   /** DEP-M1-03 */
-  validarMenorYAcudiente(estudianteId: string): ValidacionMenorEdadM1;
-  listarValidacionesMenores(): ValidacionMenorEdadM1[];
+  validarMenorYAcudiente(
+    estudianteId: string,
+  ): Promise<ValidacionMenorEdadM1> | ValidacionMenorEdadM1;
+  listarValidacionesMenores():
+    | Promise<ValidacionMenorEdadM1[]>
+    | ValidacionMenorEdadM1[];
   /** DEP-M1-04 */
-  validarPolizaVigente(estudianteId: string): PolizaDeportivaM1;
+  validarPolizaVigente(
+    estudianteId: string,
+  ): Promise<PolizaDeportivaM1> | PolizaDeportivaM1;
   /** DEP-M1-05 */
   enviarNotificacion(
     payload: SolicitudNotificacionM1,
-  ): RegistroNotificacionM1;
-  listarNotificacionesEnviadas(): RegistroNotificacionM1[];
+  ): Promise<RegistroNotificacionM1> | RegistroNotificacionM1;
+  listarNotificacionesEnviadas():
+    | Promise<RegistroNotificacionM1[]>
+    | RegistroNotificacionM1[];
 }
 
 export const PUERTO_M2_DEPORTIVO = 'PUERTO_M2_DEPORTIVO';
 export interface IPuertoM2Deportivo {
   /** DEP-M2-01 */
-  listarNivelesTecnicosActivos(): NivelTecnicoM2[];
+  listarNivelesTecnicosActivos(): Promise<NivelTecnicoM2[]> | NivelTecnicoM2[];
   /** DEP-M2-02 */
-  listarCategorias(): CategoriaClubM2[];
+  listarCategorias(): Promise<CategoriaClubM2[]> | CategoriaClubM2[];
   /** DEP-M2-03 */
-  obtenerPerfilDeportivo(estudianteId: string): PerfilDeportivoEstudianteM2;
-  listarPerfilesDeportivos(): PerfilDeportivoEstudianteM2[];
+  obtenerPerfilDeportivo(
+    estudianteId: string,
+  ): Promise<PerfilDeportivoEstudianteM2> | PerfilDeportivoEstudianteM2;
+  listarPerfilesDeportivos():
+    | Promise<PerfilDeportivoEstudianteM2[]>
+    | PerfilDeportivoEstudianteM2[];
 }
 
 export const PUERTO_G4_SEDES_CARTERA = 'PUERTO_G4_SEDES_CARTERA';
 export interface IPuertoG4SedesCartera {
   /** DEP-G4-01 */
-  listarSedesYPistas(): SedePistaG4[];
-  obtenerSedePorId(sedeId: string): SedePistaG4 | undefined;
+  listarSedesYPistas(): Promise<SedePistaG4[]> | SedePistaG4[];
+  obtenerSedePorId(
+    sedeId: string,
+  ): Promise<SedePistaG4 | undefined> | SedePistaG4 | undefined;
   /** DEP-G4-02 */
-  obtenerEstadoPlanYCartera(estudianteId: string): EstadoPlanCarteraG4;
-  listarEstadosPlanYCartera(): EstadoPlanCarteraG4[];
+  obtenerEstadoPlanYCartera(
+    estudianteId: string,
+  ): Promise<EstadoPlanCarteraG4> | EstadoPlanCarteraG4;
+  listarEstadosPlanYCartera():
+    | Promise<EstadoPlanCarteraG4[]>
+    | EstadoPlanCarteraG4[];
 }
 
 export const PUERTO_M4_COMPETENCIAS = 'PUERTO_M4_COMPETENCIAS';
@@ -191,7 +212,7 @@ export interface IPuertoM4Competencias {
   listarCompetenciasPublicadas(
     fechaInicio?: string,
     fechaFin?: string,
-  ): CompetenciaEventoM4[];
+  ): Promise<CompetenciaEventoM4[]> | CompetenciaEventoM4[];
 }
 
 export const PUERTO_M6_PERSONAL = 'PUERTO_M6_PERSONAL';
@@ -199,6 +220,11 @@ export interface IPuertoM6Personal {
   /** DEP-M6-01 */
   obtenerDisponibilidadDocente(
     personalId: string,
-  ): DisponibilidadPersonalM6 | undefined;
-  listarDisponibilidadesDocentes(): DisponibilidadPersonalM6[];
+  ):
+    | Promise<DisponibilidadPersonalM6 | undefined>
+    | DisponibilidadPersonalM6
+    | undefined;
+  listarDisponibilidadesDocentes():
+    | Promise<DisponibilidadPersonalM6[]>
+    | DisponibilidadPersonalM6[];
 }
