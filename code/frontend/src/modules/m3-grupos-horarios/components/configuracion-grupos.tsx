@@ -7,9 +7,9 @@ import {
   inscribirEnGrupoM3,
   listarGruposM3,
   obtenerCatalogosGruposM3,
+  CATALOGOS_INICIALES_M3,
 } from '../services/m3-grupos.service.ts'
 import {
-  CATALOGOS_M3_FALLBACK,
   ETIQUETA_DIA_COMPLETO,
   ETIQUETA_DIA_CORTO,
   type CatalogosConfiguracionM3,
@@ -39,7 +39,7 @@ interface ErroresFormularioGrupo {
  * colores (Verde <90%, Amarillo >=90%, Rojo 100%) y bloqueo de inscripción al 100%.
  */
 export function ConfiguracionGrupos() {
-  const [catalogos, setCatalogos] = useState<CatalogosConfiguracionM3>(CATALOGOS_M3_FALLBACK)
+  const [catalogos, setCatalogos] = useState<CatalogosConfiguracionM3>(CATALOGOS_INICIALES_M3)
   const [grupos, setGrupos] = useState<GrupoConfiguradoM3[]>([])
   const [cargando, setCargando] = useState(true)
   const [guardando, setGuardando] = useState(false)
@@ -74,8 +74,13 @@ export function ConfiguracionGrupos() {
         setGrupos(lista)
         setCargando(false)
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!activo) return
+        setAviso({
+          tono: 'error',
+          titulo: 'No se pudieron cargar los grupos y catálogos',
+          texto: error instanceof Error ? error.message : 'Intenta de nuevo más tarde.',
+        })
         setCargando(false)
       })
     return () => {
@@ -373,14 +378,19 @@ export function ConfiguracionGrupos() {
                 id="grupo-nivel"
                 className="vl-select"
                 value={nivelId}
+                disabled={catalogos.niveles.length === 0}
                 aria-invalid={Boolean(errores.nivelId) || undefined}
                 onChange={(e) => setNivelId(e.target.value)}
               >
-                {catalogos.niveles.map((n) => (
-                  <option key={n.nivelId} value={n.nivelId}>
-                    {n.nombre}
-                  </option>
-                ))}
+                {catalogos.niveles.length === 0 ? (
+                  <option value={nivelId}>{cargando ? 'Cargando niveles…' : 'Catálogo no disponible'}</option>
+                ) : (
+                  catalogos.niveles.map((n) => (
+                    <option key={n.nivelId} value={n.nivelId}>
+                      {n.nombre}
+                    </option>
+                  ))
+                )}
               </select>
             </Campo>
 
@@ -395,14 +405,19 @@ export function ConfiguracionGrupos() {
                 id="grupo-categoria"
                 className="vl-select"
                 value={categoriaId}
+                disabled={catalogos.categorias.length === 0}
                 aria-invalid={Boolean(errores.categoriaId) || undefined}
                 onChange={(e) => setCategoriaId(e.target.value)}
               >
-                {catalogos.categorias.map((c) => (
-                  <option key={c.categoriaId} value={c.categoriaId}>
-                    {c.nombre}
-                  </option>
-                ))}
+                {catalogos.categorias.length === 0 ? (
+                  <option value={categoriaId}>{cargando ? 'Cargando categorías…' : 'Catálogo no disponible'}</option>
+                ) : (
+                  catalogos.categorias.map((c) => (
+                    <option key={c.categoriaId} value={c.categoriaId}>
+                      {c.nombre}
+                    </option>
+                  ))
+                )}
               </select>
             </Campo>
 
@@ -421,17 +436,22 @@ export function ConfiguracionGrupos() {
                 id="grupo-sede"
                 className="vl-select"
                 value={sedeId}
+                disabled={catalogos.sedes.length === 0}
                 aria-invalid={Boolean(errores.sedeId) || undefined}
                 onChange={(e) => {
                   setSedeId(e.target.value)
                   setErrores((prev) => ({ ...prev, sedeId: undefined, aforoMax: undefined }))
                 }}
               >
-                {catalogos.sedes.map((s) => (
-                  <option key={s.sedeId} value={s.sedeId}>
-                    {s.nombreSede} — {s.pista} (máx. {s.aforoMaximoFisico})
-                  </option>
-                ))}
+                {catalogos.sedes.length === 0 ? (
+                  <option value={sedeId}>{cargando ? 'Cargando sedes…' : 'Catálogo no disponible'}</option>
+                ) : (
+                  catalogos.sedes.map((s) => (
+                    <option key={s.sedeId} value={s.sedeId}>
+                      {s.nombreSede} — {s.pista} (máx. {s.aforoMaximoFisico})
+                    </option>
+                  ))
+                )}
               </select>
             </Campo>
 
@@ -524,7 +544,13 @@ export function ConfiguracionGrupos() {
             <button
               className="vl-button vl-button--primary"
               type="submit"
-              aria-disabled={guardando || undefined}
+              disabled={
+                guardando ||
+                cargando ||
+                catalogos.niveles.length === 0 ||
+                catalogos.categorias.length === 0 ||
+                catalogos.sedes.length === 0
+              }
             >
               {guardando ? 'Guardando…' : editandoId ? 'Guardar cambios' : 'Guardar grupo'}
             </button>

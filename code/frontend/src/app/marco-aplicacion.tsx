@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { AvisoVerificacion } from '../modules/m1-usuarios-acceso/components/aviso-verificacion.tsx'
-import { Avatar } from '../shared/ui/componentes.tsx'
+import { Alerta, Avatar } from '../shared/ui/componentes.tsx'
 import { Icono } from '../shared/ui/icono.tsx'
 import { MarcaVelora } from '../shared/ui/marca-velora.tsx'
 import { useSesion } from '../shared/sesion/use-sesion.ts'
@@ -21,10 +21,12 @@ const CONSULTA_MOVIL = '(max-width: 979px)'
 export function MarcoAplicacion({
   navegacion,
   paginaActual,
+  mostrarAvisoDemoOffline = false,
   children,
 }: {
   navegacion: { grupo: string; enlaces: EnlaceNavegacion[] }[]
   paginaActual: string
+  mostrarAvisoDemoOffline?: boolean
   children: ReactNode
 }) {
   const { sesion, cerrarSesion, avisoSesion, descartarAvisoSesion } = useSesion()
@@ -147,6 +149,14 @@ export function MarcoAplicacion({
       <main className="vl-main">
         {/* HU-M1-04: aviso mientras el correo no esté verificado. */}
         <AvisoVerificacion />
+        {mostrarAvisoDemoOffline && (
+          <Alerta tono="warning" titulo="Modo demo offline de M3">
+            <p>
+              Si la API no está disponible, se usarán datos locales de demostración. Esos cambios
+              no se guardan en el servidor.
+            </p>
+          </Alerta>
+        )}
         {/* HU-M1-12: confirmación tras activar la cuenta. */}
         {avisoSesion && (
           <div className="app-toast" role="status">

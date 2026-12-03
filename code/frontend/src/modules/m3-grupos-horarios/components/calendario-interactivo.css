@@ -91,9 +91,13 @@
   align-items: start;
 }
 
-@media (min-width: 1024px) {
+.m3-cal__layout > * {
+  min-width: 0;
+}
+
+@media (min-width: 1440px) {
   .m3-cal__layout {
-    grid-template-columns: 2fr 1fr;
+    grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr);
   }
 }
 
@@ -106,8 +110,8 @@
 
 .m3-cal__mes-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(7.5rem, 1fr));
-  min-width: 52.5rem;
+  grid-template-columns: repeat(7, minmax(6.25rem, 1fr));
+  min-width: 43.75rem;
 }
 
 .m3-cal__mes-head {

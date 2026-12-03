@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSesion } from '../../../shared/sesion/use-sesion.ts'
 import {
   Alerta,
@@ -13,10 +13,10 @@ import {
   obtenerCatalogosGruposM3,
   obtenerContextoAutogestionM3,
   obtenerEstudiantesDeGrupoM3,
+  CATALOGOS_INICIALES_M3,
   type PerfilAutogestionResumenM3,
 } from '../services/m3-grupos.service.ts'
 import {
-  CATALOGOS_M3_FALLBACK,
   ETIQUETA_DIA_CORTO,
   type CatalogosConfiguracionM3,
   type ContextoAutogestionGrupoM3,
@@ -89,7 +89,7 @@ type Aviso = { tono: 'success' | 'warning' | 'error' | 'info'; titulo?: string; 
  */
 export function SeleccionCambioGrupo() {
   const { sesion: sesionRealM1 } = useSesion()
-  const [catalogos, setCatalogos] = useState<CatalogosConfiguracionM3>(CATALOGOS_M3_FALLBACK)
+  const [catalogos, setCatalogos] = useState<CatalogosConfiguracionM3>(CATALOGOS_INICIALES_M3)
   const [perfilesReales, setPerfilesReales] = useState<PerfilAutogestionResumenM3[]>([])
   const [estudianteRealSeleccionado, setEstudianteRealSeleccionado] = useState<string>('')
   const [escenarioClave, setEscenarioClave] = useState<string>('acudiente-sofia')
@@ -102,28 +102,46 @@ export function SeleccionCambioGrupo() {
   >([])
   const [procesando, setProcesando] = useState(false)
   const [aviso, setAviso] = useState<Aviso>(null)
+  const solicitudContexto = useRef(0)
 
   useEffect(() => {
     if (!sesionRealM1) return
     let vigente = true
-    listarPerfilesAutogestionM3().then((lista) => {
-      if (!vigente) return
-      const esSoloAcudiente =
-        sesionRealM1.roles.includes('ACUDIENTE') &&
-        !sesionRealM1.roles.includes('ADMINISTRADOR')
-      const filtrados = esSoloAcudiente
-        ? lista.filter((p) => p.acudienteId === String(sesionRealM1.id))
-        : lista
-      const efectivos = filtrados.length > 0 ? filtrados : lista
-      setPerfilesReales(efectivos)
-      if (efectivos[0]) {
-        setEstudianteRealSeleccionado((actual) =>
-          efectivos.some((p) => p.estudianteId === actual)
-            ? actual
-            : efectivos[0].estudianteId,
-        )
-      }
-    })
+    listarPerfilesAutogestionM3()
+      .then((lista) => {
+        if (!vigente) return
+        const esSoloAcudiente =
+          sesionRealM1.roles.includes('ACUDIENTE') &&
+          !sesionRealM1.roles.includes('ADMINISTRADOR')
+        const filtrados = esSoloAcudiente
+          ? lista.filter((p) => p.acudienteId === String(sesionRealM1.id))
+          : lista
+        const efectivos = filtrados.length > 0 ? filtrados : lista
+        setPerfilesReales(efectivos)
+        if (efectivos[0]) {
+          setEstudianteRealSeleccionado((actual) =>
+            efectivos.some((p) => p.estudianteId === actual)
+              ? actual
+              : efectivos[0].estudianteId,
+          )
+        } else {
+          setEstudianteRealSeleccionado('')
+          setContexto(null)
+          setEstudiantesGrupoApi04([])
+        }
+      })
+      .catch((error: unknown) => {
+        if (!vigente) return
+        setPerfilesReales([])
+        setEstudianteRealSeleccionado('')
+        setContexto(null)
+        setEstudiantesGrupoApi04([])
+        setAviso({
+          tono: 'error',
+          titulo: 'No se pudieron cargar los perfiles',
+          texto: error instanceof Error ? error.message : 'Intenta de nuevo más tarde.',
+        })
+      })
     return () => {
       vigente = false
     }
@@ -136,10 +154,10 @@ export function SeleccionCambioGrupo() {
   const perfilRealActual = perfilesReales.find(
     (p) => p.estudianteId === estudianteRealSeleccionado,
   )
-  const usarContextoReal = Boolean(sesionRealM1 && perfilRealActual)
+  const usarContextoReal = Boolean(sesionRealM1)
 
   const estudianteId = usarContextoReal
-    ? perfilRealActual!.estudianteId
+    ? estudianteRealSeleccionado
     : escenarioActual.estudianteId
   const actorRol: 'ESTUDIANTE' | 'ACUDIENTE' = usarContextoReal
     ? sesionRealM1!.roles.includes('PATINADOR') &&
@@ -150,15 +168,22 @@ export function SeleccionCambioGrupo() {
     : escenarioActual.actorRol
   const acudienteId = usarContextoReal
     ? actorRol === 'ACUDIENTE'
-      ? (perfilRealActual!.acudienteId ?? String(sesionRealM1!.id))
+      ? (perfilRealActual?.acudienteId ?? String(sesionRealM1!.id))
       : undefined
     : escenarioActual.acudienteId
 
   useEffect(() => {
+    const solicitud = solicitudContexto.current + 1
+    solicitudContexto.current = solicitud
+    if (!estudianteId) {
+      return
+    }
     Promise.all([
       obtenerCatalogosGruposM3(),
       obtenerContextoAutogestionM3(estudianteId, actorRol, acudienteId),
     ]).then(([cat, ctx]) => {
+      if (solicitud !== solicitudContexto.current) return
+      setAviso(null)
       setCatalogos(cat)
       setContexto(ctx)
       if (ctx.grupoActual) {
@@ -166,7 +191,18 @@ export function SeleccionCambioGrupo() {
       } else if (ctx.gruposElegibles[0]) {
         setGrupoConsultaApi04(ctx.gruposElegibles[0].grupoId)
       }
+    }).catch((error: unknown) => {
+      if (solicitud !== solicitudContexto.current) return
+      setContexto(null)
+      setAviso({
+        tono: 'error',
+        titulo: 'No se pudo cargar el contexto de grupos',
+        texto: error instanceof Error ? error.message : 'Intenta de nuevo más tarde.',
+      })
     })
+    return () => {
+      if (solicitudContexto.current === solicitud) solicitudContexto.current += 1
+    }
   }, [estudianteId, actorRol, acudienteId])
 
   useEffect(() => {
@@ -175,6 +211,13 @@ export function SeleccionCambioGrupo() {
     obtenerEstudiantesDeGrupoM3(grupoConsultaApi04).then((lista) => {
       if (!activo) return
       setEstudiantesGrupoApi04(lista)
+    }).catch((error: unknown) => {
+      if (!activo) return
+      setAviso({
+        tono: 'error',
+        titulo: 'No se pudieron cargar las inscripciones del grupo',
+        texto: error instanceof Error ? error.message : 'Intenta de nuevo más tarde.',
+      })
     })
     return () => {
       activo = false

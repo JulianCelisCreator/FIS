@@ -72,6 +72,17 @@ describe('Adaptadores reales de las 12 dependencias (M1, M2, M4, M5/G4 y M6)', (
       });
     });
 
+    it('DEP-M1-02: no ofrece profesores de ejemplo cuando la consulta real no encuentra ninguno', async () => {
+      const consultar = vi.fn().mockResolvedValue([]);
+      const adapter = new M1UsuariosDbAdapter(
+        { consultar } as unknown as BaseDatosService,
+        undefined,
+        new M1UsuariosMockAdapter(),
+      );
+
+      await expect(adapter.listarProfesoresActivos()).resolves.toEqual([]);
+    });
+
     it('DEP-M1-03 y DEP-M1-04: consulta v_perfil_patinador, acudiente_patinador y poliza para patinadores reales', async () => {
       const consultar = vi
         .fn()
@@ -217,6 +228,29 @@ describe('Adaptadores reales de las 12 dependencias (M1, M2, M4, M5/G4 y M6)', (
       });
     });
 
+    it('DEP-M2-03: no ofrece patinadores de ejemplo cuando la consulta real no encuentra ninguno', async () => {
+      const consultar = vi.fn().mockResolvedValue([]);
+      const adapter = new M2DeportivoDbAdapter(
+        { consultar, consultor: {} } as unknown as BaseDatosService,
+        undefined,
+        new M2DeportivoMockAdapter(),
+      );
+
+      await expect(adapter.listarPerfilesDeportivos()).resolves.toEqual([]);
+    });
+
+    it('no sustituye catálogos vacíos de PostgreSQL por datos de ejemplo', async () => {
+      const consultar = vi.fn().mockResolvedValue([]);
+      const adapter = new M2DeportivoDbAdapter(
+        { consultar, consultor: {} } as unknown as BaseDatosService,
+        { listar: vi.fn().mockResolvedValue([]) } as unknown as NivelesRepository,
+        new M2DeportivoMockAdapter(),
+      );
+
+      await expect(adapter.listarNivelesTecnicosActivos()).resolves.toEqual([]);
+      await expect(adapter.listarCategorias()).resolves.toEqual([]);
+    });
+
     it('hace fallback controlado al mock cuando falla la conexión a PostgreSQL', async () => {
       const consultar = vi
         .fn()
@@ -296,6 +330,17 @@ describe('Adaptadores reales de las 12 dependencias (M1, M2, M4, M5/G4 y M6)', (
       const disponibilidad = await adapter.obtenerDisponibilidadDocente('22');
       expect(disponibilidad?.estadoContrato).toBe('FINALIZADO');
     });
+
+    it('no inventa disponibilidad cuando la consulta laboral real no encuentra docentes', async () => {
+      const consultar = vi.fn().mockResolvedValue([]);
+      const adapter = new M6PersonalDbAdapter(
+        { consultar } as unknown as BaseDatosService,
+        new M6PersonalMockAdapter(),
+      );
+
+      await expect(adapter.obtenerDisponibilidadDocente('15')).resolves.toBeUndefined();
+      await expect(adapter.listarDisponibilidadesDocentes()).resolves.toEqual([]);
+    });
   });
 
   describe('M4CompetenciasDbAdapter (DEP-M4-01)', () => {
@@ -360,6 +405,17 @@ describe('Adaptadores reales de las 12 dependencias (M1, M2, M4, M5/G4 y M6)', (
           aforoMaximoFisico: 25,
         },
       ]);
+    });
+
+    it('no ofrece sedes de ejemplo cuando la consulta real no encuentra sedes', async () => {
+      const consultar = vi.fn().mockResolvedValue([]);
+      const adapter = new G4SedesCarteraDbAdapter(
+        { consultar } as unknown as BaseDatosService,
+        new G4SedesCarteraMockAdapter(),
+      );
+
+      await expect(adapter.listarSedesYPistas()).resolves.toEqual([]);
+      await expect(adapter.obtenerSedePorId('SEDE-NORTE-P1')).resolves.toBeUndefined();
     });
 
     it('DEP-G4-02: consulta v_estado_cartera, asignacion_plan y plan de M5 bloqueando solo cuando está VENCIDO o sin plan activo', async () => {

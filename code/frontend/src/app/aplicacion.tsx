@@ -44,6 +44,7 @@ import { ReportesFinancieros } from '../modules/m6-reportes/components/reportes-
 import { PERMISOS_REPORTES } from '../modules/m6-reportes/types/reportes.types.ts'
 import { SeleccionCambioGrupo } from '../modules/m3-grupos-horarios/components/seleccion-cambio-grupo.tsx'
 import { CalendarioInteractivo } from '../modules/m3-grupos-horarios/components/calendario-interactivo.tsx'
+import { MODO_DEMO_OFFLINE_M3 } from '../modules/m3-grupos-horarios/services/m3-grupos.service.ts'
 import { Categorias } from '../modules/m2-gestion-deportiva/components/categorias.tsx'
 import { AsignacionCategorias } from '../modules/m2-gestion-deportiva/components/asignacion-categorias.tsx'
 import { SeguimientoProfesor } from '../modules/m2-gestion-deportiva/components/seguimiento-profesor.tsx'
@@ -140,8 +141,9 @@ export function Aplicacion() {
     return <VerificarCorreo key={token} token={token} />
   }
 
-  // Modo directo para demostración de Módulo 3 si no hay sesión activa en BD M1
+  // El acceso directo a M3 sin sesión solo está disponible al activar explícitamente el demo offline.
   if (
+    MODO_DEMO_OFFLINE_M3 &&
     !sesion &&
     (pagina === 'grupos' ||
       pagina === 'asignacion-profesores' ||
@@ -153,6 +155,7 @@ export function Aplicacion() {
       <MarcoAplicacion
         navegacion={[{ grupo: 'Grupos y horarios', enlaces: PANTALLAS_M3_ADMIN }]}
         paginaActual={pagina}
+        mostrarAvisoDemoOffline
       >
         {pagina === 'asignacion-profesores' ? (
           <AsignacionProfesores />
@@ -344,7 +347,13 @@ export function Aplicacion() {
   }
 
   return (
-    <MarcoAplicacion navegacion={navegacion} paginaActual={SUBPANTALLAS_ADMINISTRADOR[actual] ?? actual}>
+    <MarcoAplicacion
+      navegacion={navegacion}
+      paginaActual={SUBPANTALLAS_ADMINISTRADOR[actual] ?? actual}
+      mostrarAvisoDemoOffline={
+        MODO_DEMO_OFFLINE_M3 && PANTALLAS_M3_ADMIN.some((pantalla) => pantalla.pagina === actual)
+      }
+    >
       {contenido}
     </MarcoAplicacion>
   )

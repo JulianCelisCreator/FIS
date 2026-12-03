@@ -1,7 +1,16 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { vi } from 'vitest';
 import { ExternalDependenciesModule } from '../external-dependencies/external-dependencies.module.js';
+import { M1UsuariosMockAdapter } from '../external-dependencies/adapters/m1-usuarios.mock.adapter.js';
+import { M6PersonalMockAdapter } from '../external-dependencies/adapters/m6-personal.mock.adapter.js';
+import { Grupo } from './entities/grupo.entity.js';
 import { GruposService } from './grupos.service.js';
+import { GruposRepository } from './repositories/grupos.repository.js';
 
 describe('GruposService (HU-3.1 a HU-3.5)', () => {
   let service: GruposService;
@@ -32,6 +41,72 @@ describe('GruposService (HU-3.1 a HU-3.5)', () => {
       expect(typeof g.ocupados).toBe('number');
       expect(typeof g.alerta90).toBe('boolean');
     }
+  });
+
+  it('usa la base de datos como fuente de verdad cuando no hay grupos ni matrículas persistidos', async () => {
+    const repository = {
+      disponible: true,
+      cargarGruposCompletos: async () => [],
+      cargarInscripciones: async () => [],
+      cargarEventosGlobales: async () => [],
+    };
+    const module = await Test.createTestingModule({
+      imports: [ExternalDependenciesModule],
+      providers: [
+        GruposService,
+        { provide: GruposRepository, useValue: repository },
+      ],
+    }).compile();
+    const serviceConBd = module.get<GruposService>(GruposService);
+
+    await expect(serviceConBd.findAll('Bearer mock-jwt-admin')).resolves.toEqual(
+      [],
+    );
+    await module.close();
+  });
+
+  it('no confirma una asignación de profesor si falla la persistencia PostgreSQL', async () => {
+    const grupoEjemplo = new GruposService().findOne('GRP-01');
+    const grupoPersistido = Object.assign(new Grupo(), grupoEjemplo, {
+      grupoId: '5',
+      id: '5',
+      profesorId: null,
+      profesorNombre: null,
+      profesoresAsignados: [],
+      horarios: [],
+    });
+    const repository = {
+      disponible: true,
+      cargarGruposCompletos: async () => [grupoPersistido],
+      cargarInscripciones: async () => [],
+      cargarEventosGlobales: async () => [],
+      asignarProfesor: async () => false,
+    };
+    const puertoM1 = new M1UsuariosMockAdapter();
+    vi.spyOn(puertoM1, 'listarProfesoresActivos').mockResolvedValue([
+      {
+        profesorId: '15',
+        nombreCompleto: 'Carlos Mendoza',
+        estado: 'ACTIVO',
+      },
+    ]);
+    const puertoM6 = new M6PersonalMockAdapter();
+    vi.spyOn(puertoM6, 'obtenerDisponibilidadDocente').mockResolvedValue(
+      undefined,
+    );
+    const serviceConBd = new GruposService(
+      puertoM1,
+      undefined,
+      undefined,
+      puertoM6,
+      undefined,
+      repository as unknown as GruposRepository,
+    );
+
+    await expect(
+      serviceConBd.asignarProfesor('5', { profesorId: '15' }),
+    ).rejects.toBeInstanceOf(InternalServerErrorException);
+    expect(serviceConBd.findOne('5').profesoresAsignados).toEqual([]);
   });
 
   it('Escenario BDD 1: Creación exitosa de grupo con nombre, nivel Iniciación, sede Norte, días y cupo 20', async () => {

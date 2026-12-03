@@ -23,6 +23,10 @@ pnpm preview  # Previsualizar una compilación existente
 
 Ejecuta `pnpm build` antes de `pnpm preview`. Actualmente no hay un comando de pruebas configurado en este proyecto.
 
+### Demostración offline de M3
+
+El acceso a las pantallas de M3 sin sesión está desactivado por defecto. Para habilitar la demostración local, copia `.env.example` a `.env.local` y configura `VITE_M3_DEMO_OFFLINE=true`; luego reinicia Vite. Si la API no está disponible, M3 usará datos de demostración en memoria y mostrará un aviso: esos cambios no se guardan en el servidor. El fallback solo aplica a errores de conexión (incluido el 502 genérico sin JSON del proxy de desarrollo); los errores HTTP devueltos por la API, como 401, 403 o 5xx con mensaje, se muestran y no se convierten en datos demo.
+
 ## Aplicación interna (`/app/`)
 
 Para usarla hace falta la API y su base de datos (ver [la guía del backend](../backend/README.md)). Desde `code/backend`:

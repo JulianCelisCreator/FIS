@@ -34,7 +34,7 @@ function esIdNumerico(valor: string): boolean {
  * Cubre DEP-M2-01 (`nivel` vía `NivelesRepository`), DEP-M2-02 (`categoria`) y
  * DEP-M2-03 (`patinador` + `patinador_nivel` + `patinador_categoria`), con
  * respaldo controlado hacia `M2DeportivoMockAdapter` si la base de datos no está
- * disponible o aún no tiene registros cargados.
+ * disponible. Una consulta válida sin registros devuelve una lista vacía.
  */
 @Injectable()
 export class M2DeportivoDbAdapter implements IPuertoM2Deportivo {
@@ -76,10 +76,6 @@ export class M2DeportivoDbAdapter implements IPuertoM2Deportivo {
           activo: nivel.activo,
         }));
 
-      if (activos.length === 0) {
-        return this.respaldoMock.listarNivelesTecnicosActivos();
-      }
-
       return activos;
     } catch (error) {
       this.logger.warn(
@@ -105,10 +101,6 @@ export class M2DeportivoDbAdapter implements IPuertoM2Deportivo {
          WHERE activo = true
          ORDER BY edad_minima, nombre`,
       );
-
-      if (filas.length === 0) {
-        return this.respaldoMock.listarCategorias();
-      }
 
       return filas.map((fila) => ({
         categoriaId: String(fila.id),
@@ -188,10 +180,6 @@ export class M2DeportivoDbAdapter implements IPuertoM2Deportivo {
          WHERE p.activo = true
          ORDER BY p.apellidos, p.nombres, p.id`,
       );
-
-      if (filas.length === 0) {
-        return this.respaldoMock.listarPerfilesDeportivos();
-      }
 
       return filas.map((fila) => ({
         estudianteId: String(fila.patinadorId),

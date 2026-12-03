@@ -251,10 +251,6 @@ export class M1UsuariosDbAdapter implements IPuertoM1Usuarios {
          ORDER BY u.apellidos, u.nombres, u.id`,
       );
 
-      if (filas.length === 0) {
-        return this.respaldoMock.listarProfesoresActivos();
-      }
-
       return filas.map((fila) => ({
         profesorId: String(fila.id),
         nombreCompleto: fila.nombreCompleto,

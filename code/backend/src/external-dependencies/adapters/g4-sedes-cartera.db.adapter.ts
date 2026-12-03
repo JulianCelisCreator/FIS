@@ -50,7 +50,7 @@ function mapearPlanCartera(fila: FilaPlanCarteraM5Db): EstadoPlanCarteraG4 {
  *   `aforo_maximo_fisico` como con el esquema base de `sede`).
  * - Cubre DEP-G4-02 leyendo `v_estado_cartera`, `asignacion_plan` y `plan` de M5.
  * - Mantiene respaldo controlado hacia `G4SedesCarteraMockAdapter` si la BD no está
- *   disponible o aún no tiene registros semilla cargados.
+ *   disponible. Una consulta válida sin registros devuelve una lista vacía.
  */
 @Injectable()
 export class G4SedesCarteraDbAdapter implements IPuertoG4SedesCartera {
@@ -94,7 +94,7 @@ export class G4SedesCarteraDbAdapter implements IPuertoG4SedesCartera {
     try {
       const filas = await this.consultarSedesActivasDb();
       if (filas.length === 0) {
-        return this.respaldoMock.listarSedesYPistas();
+        return [];
       }
 
       return filas.map((fila) => ({
@@ -122,7 +122,7 @@ export class G4SedesCarteraDbAdapter implements IPuertoG4SedesCartera {
         s.sedeId === sedeId ||
         s.nombreSede.toLowerCase() === sedeId.toLowerCase(),
     );
-    return encontrada ?? this.respaldoMock.obtenerSedePorId(sedeId);
+    return encontrada;
   }
 
   /** DEP-G4-02: Consulta el plan activo y el estado de cartera (`v_estado_cartera`) en M5. */
