@@ -198,21 +198,6 @@ export function PanelAdministrativo() {
     void solicitarPolizaEscuela()
   }
 
-  const solicitarPolizaEscuela = () =>
-    detallePolizaEscuela()
-      .then((detalle) => {
-        setPolizaEscuela(detalle.polizaActual)
-        setErrorPolizaEscuela(null)
-      })
-      .catch((e: Error) => setErrorPolizaEscuela(e.message))
-      .finally(() => setCargandoPolizaEscuela(false))
-
-  const cargarPolizaEscuela = () => {
-    setCargandoPolizaEscuela(true)
-    setErrorPolizaEscuela(null)
-    void solicitarPolizaEscuela()
-  }
-
   useEffect(() => {
     void mostrar(consultarPanel())
     void solicitarPolizaEscuela()
