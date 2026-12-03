@@ -11,12 +11,12 @@ import {
   type UniformeInventario,
 } from '../types/inventario.types.ts'
 import {
+  DialogoAjustarStock,
   DialogoEstadoProveedor,
   DialogoEstadoUniforme,
+  DialogoMovimientos,
   DialogoProveedor,
   DialogoUniforme,
-  DialogoMovimientos,
-  DialogoAjustarStock,
 } from './dialogos-inventario.tsx'
 
 type FiltroStock = '' | 'STOCK_NORMAL' | 'ALERTA_MINIMO'
@@ -55,7 +55,7 @@ export function InventarioUniformes() {
   const [uniformes, setUniformes] = useState<UniformeInventario[] | null>(null)
   const [proveedores, setProveedores] = useState<Proveedor[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<{ id: number; texto: string } | null>(null)
   const [version, setVersion] = useState(0)
 
   const [buscar, setBuscar] = useState('')
@@ -66,6 +66,7 @@ export function InventarioUniformes() {
   const [pagina, setPagina] = useState(1)
 
   const [dialogo, setDialogo] = useState<Dialogo>(null)
+  const tablaRef = useRef<HTMLDivElement>(null)
 
   // Solo el buscador espera a que se deje de escribir; los filtros y la recarga
   // después de guardar consultan de inmediato.
@@ -73,6 +74,14 @@ export function InventarioUniformes() {
     const espera = setTimeout(() => setBuscarAplicado(buscar.trim()), 300)
     return () => clearTimeout(espera)
   }, [buscar])
+
+  // El aviso de guardado se retira solo: permanecía empujando el contenido y
+  // podía dar a entender que una acción antigua acababa de ocurrir.
+  useEffect(() => {
+    if (!aviso) return
+    const temporizador = setTimeout(() => setAviso(null), 7000)
+    return () => clearTimeout(temporizador)
+  }, [aviso])
 
   useEffect(() => {
     let vigente = true
@@ -96,16 +105,20 @@ export function InventarioUniformes() {
   const cargando = uniformes === null || proveedores === null
 
   const activas = listaUniformes.filter((uniforme) => uniforme.activo)
+  const inactivas = listaUniformes.length - activas.length
   const alertas = activas.filter((uniforme) => uniforme.estadoStock === 'ALERTA_MINIMO')
   const unidadesDisponibles = activas.reduce(
     (total, uniforme) => total + uniforme.cantidadDisponible,
     0,
   )
-  const proveedoresActivos = listaProveedores.filter((proveedor) => proveedor.activo).length
+  const proveedoresActivos = listaProveedores.filter((proveedor) => proveedor.activo)
+  const hayProveedoresActivos = proveedoresActivos.length > 0
+  const busquedaActiva =
+    buscarAplicado !== '' || filtroStock !== '' || filtroProveedor !== '' || filtroEstado !== 'ACTIVO'
 
-  const filtrados = listaUniformes.filter((uniforme) => {
-    if (filtroEstado === 'ACTIVO' && !uniforme.activo) return false
-    if (filtroEstado === 'INACTIVO' && uniforme.activo) return false
+  // Los conteos de estado se calculan sobre la búsqueda y los demás filtros,
+  // para que «Activas (N)» describa lo que el usuario está viendo.
+  const coincidencias = listaUniformes.filter((uniforme) => {
     if (filtroStock && uniforme.estadoStock !== filtroStock) return false
     if (filtroProveedor !== '' && uniforme.proveedorId !== filtroProveedor) return false
     if (!buscarAplicado) return true
@@ -118,6 +131,13 @@ export function InventarioUniformes() {
       ].join(' '),
     )
     return texto.includes(normalizar(buscarAplicado))
+  })
+  const activasCoincidentes = coincidencias.filter((uniforme) => uniforme.activo).length
+  const inactivasCoincidentes = coincidencias.length - activasCoincidentes
+  const filtrados = coincidencias.filter((uniforme) => {
+    if (filtroEstado === 'ACTIVO') return uniforme.activo
+    if (filtroEstado === 'INACTIVO') return !uniforme.activo
+    return true
   })
 
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA))
@@ -134,9 +154,20 @@ export function InventarioUniformes() {
     setPagina(1)
   }
 
+  const verAlertas = () => {
+    setFiltroEstado('ACTIVO')
+    setFiltroStock('ALERTA_MINIMO')
+    setFiltroProveedor('')
+    setBuscar('')
+    setBuscarAplicado('')
+    setPagina(1)
+    tablaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    tablaRef.current?.focus({ preventScroll: true })
+  }
+
   const cerrar = () => setDialogo(null)
   const recargar = (mensaje: string) => {
-    setAviso(mensaje)
+    setAviso((anterior) => ({ id: (anterior?.id ?? 0) + 1, texto: mensaje }))
     setVersion((valor) => valor + 1)
     setDialogo(null)
   }
@@ -169,16 +200,38 @@ export function InventarioUniformes() {
         <button
           className="vl-button vl-button--primary"
           type="button"
+          disabled={cargando || !hayProveedoresActivos}
+          title={
+            !cargando && !hayProveedoresActivos
+              ? 'Registra un proveedor activo para poder crear referencias.'
+              : undefined
+          }
           onClick={() => setDialogo({ tipo: 'crear-uniforme' })}
         >
           Registrar referencia
         </button>
       </header>
 
+      {!cargando && !hayProveedoresActivos && (
+        <Alerta tono="warning" titulo="Falta un proveedor activo">
+          <p>Antes de registrar referencias, crea un proveedor activo.</p>
+          <div className="app-actions">
+            <button
+              className="vl-button vl-button--secondary vl-button--sm"
+              type="button"
+              onClick={() => setDialogo({ tipo: 'crear-proveedor' })}
+            >
+              Registrar proveedor
+            </button>
+          </div>
+        </Alerta>
+      )}
 
       {aviso && (
-        <Alerta tono="success">
-          <p>{aviso}</p>
+        <Alerta tono="success" alCerrar={() => setAviso(null)}>
+          <p key={aviso.id} className="app-aviso">
+            {aviso.texto}
+          </p>
         </Alerta>
       )}
 
@@ -198,9 +251,25 @@ export function InventarioUniformes() {
       )}
 
       {cargando && !error && (
-        <p className="vl-text-caption" role="status">
-          Cargando inventario…
-        </p>
+        <div className="app-esqueleto" aria-hidden="true">
+          <div className="app-esqueleto__stats">
+            {[0, 1, 2, 3].map((clave) => (
+              <div key={clave} className="app-esqueleto__stat">
+                <span className="app-esqueleto__linea app-esqueleto__linea--corta" />
+                <span className="app-esqueleto__linea" />
+              </div>
+            ))}
+          </div>
+          <div className="app-esqueleto__tabla">
+            {[0, 1, 2, 3, 4].map((clave) => (
+              <div key={clave} className="app-esqueleto__fila">
+                <span className="app-esqueleto__linea" />
+                <span className="app-esqueleto__linea app-esqueleto__linea--corta" />
+              </div>
+            ))}
+          </div>
+          <span className="app-oculto" role="status">Cargando inventario…</span>
+        </div>
       )}
 
       {!cargando && (
@@ -232,7 +301,7 @@ export function InventarioUniformes() {
             <div className="app-stat">
               <dt>Proveedores activos</dt>
               <dd>
-                <span className="app-stat__valor">{proveedoresActivos}</span>
+                <span className="app-stat__valor">{proveedoresActivos.length}</span>
                 <span className="app-stat__nota">de {listaProveedores.length} registrados</span>
               </dd>
             </div>
@@ -243,20 +312,33 @@ export function InventarioUniformes() {
               <Alerta
                 tono="warning"
                 titulo={`${alertas.length} ${
-                  alertas.length === 1 ? 'referencia está' : 'referencias están'
-                } en la cantidad mínima o por debajo`}
+                  alertas.length === 1 ? 'referencia requiere reposición' : 'referencias requieren reposición'
+                }`}
               >
-                <p>Revisa antes de confirmar nuevas ventas o préstamos.</p>
-                <p className="vl-text-body-sm">
-                  {alertas
-                    .slice(0, 3)
-                    .map(
-                      (uniforme) =>
-                        `${uniforme.referencia} (${uniforme.cantidadDisponible} de ${uniforme.cantidadMinima})`,
-                    )
-                    .join(' · ')}
-                  {alertas.length > 3 ? ` · +${alertas.length - 3} más` : ''}
-                </p>
+                <p>Están en el mínimo o por debajo. Revisa antes de confirmar ventas o préstamos.</p>
+                <ul className="app-alerta-lista">
+                  {alertas.slice(0, 3).map((uniforme) => (
+                    <li key={uniforme.id}>
+                      <span className="app-referencia">{uniforme.referencia}</span>
+                      <span>
+                        {' '}· {uniforme.cantidadDisponible} disponibles · mínimo{' '}
+                        {uniforme.cantidadMinima}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="app-actions">
+                  <button
+                    className="vl-button vl-button--secondary vl-button--sm"
+                    type="button"
+                    onClick={verAlertas}
+                  >
+                    Ver referencias en mínimo
+                  </button>
+                  {alertas.length > 3 && (
+                    <span className="vl-text-caption">+{alertas.length - 3} más</span>
+                  )}
+                </div>
               </Alerta>
             ) : (
               <Alerta tono="success" titulo="Stock por encima del mínimo">
@@ -271,7 +353,7 @@ export function InventarioUniformes() {
                     Proveedores registrados
                   </h2>
                   <p className="vl-text-caption">
-                    {proveedoresActivos} activos de {listaProveedores.length}
+                    {proveedoresActivos.length} activos de {listaProveedores.length}
                   </p>
                 </div>
                 <button
@@ -336,95 +418,155 @@ export function InventarioUniformes() {
             </section>
           </div>
 
-          <form
-            className="vl-filter-bar"
-            role="search"
-            aria-label="Filtrar inventario"
-            onSubmit={(evento) => evento.preventDefault()}
-          >
-            <Campo etiqueta="Buscar" id="filtro-inventario-buscar">
-              <input
-                id="filtro-inventario-buscar"
-                className="vl-input"
-                type="search"
-                placeholder="Referencia, tipo o talla"
-                value={buscar}
-                onChange={(evento) => {
-                  setBuscar(evento.target.value)
-                  setPagina(1)
-                }}
-              />
-            </Campo>
-            <Campo etiqueta="Estado de stock" id="filtro-inventario-stock">
-              <select
-                id="filtro-inventario-stock"
-                className="vl-select"
-                value={filtroStock}
-                onChange={(evento) => {
-                  setFiltroStock(evento.target.value as FiltroStock)
-                  setPagina(1)
-                }}
-              >
-                <option value="">Todos</option>
-                <option value="STOCK_NORMAL">Stock normal</option>
-                <option value="ALERTA_MINIMO">En mínimo</option>
-              </select>
-            </Campo>
-            <Campo etiqueta="Proveedor" id="filtro-inventario-proveedor">
-              <select
-                id="filtro-inventario-proveedor"
-                className="vl-select"
-                value={filtroProveedor}
-                onChange={(evento) => {
-                  setFiltroProveedor(evento.target.value ? Number(evento.target.value) : '')
-                  setPagina(1)
-                }}
-              >
-                <option value="">Todos</option>
-                {listaProveedores.map((proveedor) => (
-                  <option key={proveedor.id} value={proveedor.id}>
-                    {proveedor.razonSocial}
-                    {proveedor.activo ? '' : ' (inactivo)'}
-                  </option>
-                ))}
-              </select>
-            </Campo>
-            <Campo etiqueta="Estado" id="filtro-inventario-estado">
-              <select
-                id="filtro-inventario-estado"
-                className="vl-select"
-                value={filtroEstado}
-                onChange={(evento) => {
-                  setFiltroEstado(evento.target.value as FiltroEstado)
-                  setPagina(1)
-                }}
-              >
-                <option value="ACTIVO">Activas</option>
-                <option value="INACTIVO">Inactivas</option>
-                <option value="">Todas</option>
-              </select>
-            </Campo>
-          </form>
-
-          {filtrados.length === 0 ? (
-            <div className="vl-card vl-stack">
-              <p className="vl-text-heading-h5">No hay referencias con esos filtros</p>
-              <p className="vl-text-body-sm">
-                Cambia los filtros o registra una referencia nueva.
-              </p>
-              <div className="app-actions">
+          <div className="app-filtros">
+            <form
+              className="vl-filter-bar"
+              role="search"
+              aria-label="Filtrar inventario"
+              onSubmit={(evento) => evento.preventDefault()}
+            >
+              <Campo etiqueta="Buscar" id="filtro-inventario-buscar">
+                <input
+                  id="filtro-inventario-buscar"
+                  className="vl-input"
+                  type="search"
+                  placeholder="Referencia, tipo o talla"
+                  value={buscar}
+                  onChange={(evento) => {
+                    setBuscar(evento.target.value)
+                    setPagina(1)
+                  }}
+                />
+              </Campo>
+              <Campo etiqueta="Estado de stock" id="filtro-inventario-stock">
+                <select
+                  id="filtro-inventario-stock"
+                  className="vl-select"
+                  value={filtroStock}
+                  onChange={(evento) => {
+                    setFiltroStock(evento.target.value as FiltroStock)
+                    setPagina(1)
+                  }}
+                >
+                  <option value="">Todos</option>
+                  <option value="STOCK_NORMAL">Stock normal</option>
+                  <option value="ALERTA_MINIMO">En mínimo</option>
+                </select>
+              </Campo>
+              <Campo etiqueta="Proveedor" id="filtro-inventario-proveedor">
+                <select
+                  id="filtro-inventario-proveedor"
+                  className="vl-select"
+                  value={filtroProveedor}
+                  onChange={(evento) => {
+                    setFiltroProveedor(evento.target.value ? Number(evento.target.value) : '')
+                    setPagina(1)
+                  }}
+                >
+                  <option value="">Todos</option>
+                  {listaProveedores.map((proveedor) => (
+                    <option key={proveedor.id} value={proveedor.id}>
+                      {proveedor.razonSocial}
+                      {proveedor.activo ? '' : ' (inactivo)'}
+                    </option>
+                  ))}
+                </select>
+              </Campo>
+              <Campo etiqueta="Estado" id="filtro-inventario-estado">
+                <select
+                  id="filtro-inventario-estado"
+                  className="vl-select"
+                  value={filtroEstado}
+                  onChange={(evento) => {
+                    setFiltroEstado(evento.target.value as FiltroEstado)
+                    setPagina(1)
+                  }}
+                >
+                  <option value="ACTIVO">Activas ({activasCoincidentes})</option>
+                  <option value="INACTIVO">Inactivas ({inactivasCoincidentes})</option>
+                  <option value="">Todas ({coincidencias.length})</option>
+                </select>
+              </Campo>
+            </form>
+            {busquedaActiva && (
+              <div className="app-filtros__estado" role="status">
+                <p className="vl-text-caption">
+                  {filtrados.length}{' '}
+                  {filtrados.length === 1 ? 'resultado' : 'resultados'}
+                  {buscarAplicado ? ` para «${buscarAplicado}»` : ''}.
+                </p>
                 <button
-                  className="vl-button vl-button--secondary vl-button--sm"
+                  className="vl-button vl-button--ghost vl-button--sm"
                   type="button"
                   onClick={limpiarFiltros}
                 >
                   Limpiar filtros
                 </button>
               </div>
+            )}
+          </div>
+
+          {filtrados.length === 0 ? (
+            <div className="vl-card vl-stack">
+              <p className="vl-text-heading-h5">
+                {listaUniformes.length === 0
+                  ? 'Aún no hay referencias registradas'
+                  : 'No hay referencias con esos filtros'}
+              </p>
+              <p className="vl-text-body-sm">
+                {listaUniformes.length === 0
+                  ? 'Registra la primera referencia para empezar a controlar existencias y proveedores.'
+                  : filtroEstado === 'ACTIVO' && inactivas > 0 && !buscarAplicado && !filtroStock && filtroProveedor === ''
+                    ? `Solo hay ${inactivas} ${inactivas === 1 ? 'referencia inactiva' : 'referencias inactivas'}. Cambia el estado para consultarlas.`
+                    : 'Cambia los filtros o limpia la búsqueda para ver referencias.'}
+              </p>
+              <div className="app-actions">
+                {busquedaActiva && (
+                  <button
+                    className="vl-button vl-button--secondary vl-button--sm"
+                    type="button"
+                    onClick={limpiarFiltros}
+                  >
+                    Limpiar filtros
+                  </button>
+                )}
+                {listaUniformes.length > 0 &&
+                  filtroEstado === 'ACTIVO' &&
+                  inactivas > 0 &&
+                  !buscarAplicado &&
+                  !filtroStock &&
+                  filtroProveedor === '' && (
+                    <button
+                      className="vl-button vl-button--secondary vl-button--sm"
+                      type="button"
+                      onClick={() => {
+                        setFiltroEstado('INACTIVO')
+                        setPagina(1)
+                      }}
+                    >
+                      Ver inactivas ({inactivas})
+                    </button>
+                  )}
+                {listaUniformes.length === 0 && hayProveedoresActivos && (
+                  <button
+                    className="vl-button vl-button--primary vl-button--sm"
+                    type="button"
+                    onClick={() => setDialogo({ tipo: 'crear-uniforme' })}
+                  >
+                    Registrar referencia
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             <>
-              <div className="vl-table-wrap">
+              <div
+                className="vl-table-wrap"
+                ref={tablaRef}
+                role="region"
+                aria-label="Resultados del inventario"
+                tabIndex={-1}
+              >
                 <table className="vl-table app-tabla-inventario">
                   <caption className="app-oculto">Inventario de uniformes</caption>
                   <thead>
@@ -433,10 +575,8 @@ export function InventarioUniformes() {
                       <th>Tipo</th>
                       <th>Talla</th>
                       <th>Proveedor</th>
-                      <th className="vl-num">Costo</th>
                       <th className="vl-num">Precio</th>
-                      <th className="vl-num">Disponible</th>
-                      <th className="vl-num">Mínimo</th>
+                      <th className="vl-num">Stock</th>
                       <th>Estado</th>
                       <th>
                         <span className="app-oculto">Acciones</span>
@@ -444,68 +584,65 @@ export function InventarioUniformes() {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibles.map((uniforme) => (
-                      <tr key={uniforme.id}>
-                        <td data-label="Referencia">
-                          <span className="app-producto">
-                            {uniforme.fotoUrl ? (
-                              <img
-                                className="app-producto__foto"
-                                src={uniforme.fotoUrl}
-                                alt={`Foto de ${uniforme.referencia}`}
-                              />
-                            ) : (
-                              <span className="app-producto__sin-foto" aria-label="Sin fotografía">Sin foto</span>
-                            )}
-                            <span className="app-referencia">{uniforme.referencia}</span>
-                          </span>
-                        </td>
-                        <td data-label="Tipo">{textoTipoUniforme(uniforme.tipo)}</td>
-                        <td data-label="Talla">{uniforme.talla}</td>
-                        <td data-label="Proveedor">
-                          <span className="app-celda-apilada">
-                            {uniforme.proveedor.razonSocial}
-                            {!uniforme.proveedor.activo && (
-                              <span className="vl-text-caption">Proveedor inactivo</span>
-                            )}
-                          </span>
-                        </td>
-                        <td data-label="Costo" className="vl-num">
-                          {formatoCop(uniforme.costo)}
-                        </td>
-                        <td data-label="Precio" className="vl-num">
-                          {formatoCop(uniforme.precioVenta)}
-                        </td>
-                        <td data-label="Disponible" className="vl-num">
-                          <span className="app-celda-apilada">
-                            <span
-                              className={
-                                uniforme.estadoStock === 'ALERTA_MINIMO'
-                                  ? 'app-stock-bajo'
-                                  : undefined
-                              }
-                            >
-                              {uniforme.cantidadDisponible}
+                    {visibles.map((uniforme) => {
+                      const enMinimo = uniforme.estadoStock === 'ALERTA_MINIMO'
+                      return (
+                        <tr key={uniforme.id}>
+                          <td data-label="Referencia">
+                            <span className="app-producto">
+                              {uniforme.fotoUrl ? (
+                                <img
+                                  className="app-producto__foto"
+                                  src={uniforme.fotoUrl}
+                                  alt={`Foto de ${uniforme.referencia}`}
+                                />
+                              ) : (
+                                <span className="app-producto__sin-foto" aria-label="Sin fotografía">
+                                  Sin foto
+                                </span>
+                              )}
+                              <span className="app-referencia">{uniforme.referencia}</span>
                             </span>
-                            {uniforme.estadoStock === 'ALERTA_MINIMO' && (
-                              <span className="vl-text-caption">Bajo mínimo</span>
-                            )}
-                          </span>
-                        </td>
-                        <td data-label="Mínimo" className="vl-num">
-                          {uniforme.cantidadMinima}
-                        </td>
-                        <td data-label="Estado">
-                          <Insignia
-                            entidad="uniforme"
-                            estado={estadoInsigniaUniforme(uniforme)}
-                          />
-                        </td>
-                        <td data-label="Acciones">
-                          <MenuAcciones uniforme={uniforme} alElegir={elegirAccion} />
-                        </td>
-                      </tr>
-                    ))}
+                          </td>
+                          <td data-label="Tipo">{textoTipoUniforme(uniforme.tipo)}</td>
+                          <td data-label="Talla">{uniforme.talla}</td>
+                          <td data-label="Proveedor">
+                            <span className="app-celda-apilada">
+                              {uniforme.proveedor.razonSocial}
+                              {!uniforme.proveedor.activo && (
+                                <span className="vl-text-caption">Proveedor inactivo</span>
+                              )}
+                            </span>
+                          </td>
+                          <td data-label="Precio" className="vl-num">
+                            <span className="app-celda-apilada">
+                              <span>{formatoCop(uniforme.precioVenta)}</span>
+                              <span className="vl-text-caption">Costo {formatoCop(uniforme.costo)}</span>
+                            </span>
+                          </td>
+                          <td data-label="Stock" className="vl-num">
+                            <span className="app-celda-apilada">
+                              <span className={enMinimo ? 'app-stock-bajo' : undefined}>
+                                {uniforme.cantidadDisponible}{' '}
+                                <span className="app-stock-meta">/ mín. {uniforme.cantidadMinima}</span>
+                              </span>
+                              {enMinimo && (
+                                <span className="vl-text-caption">Bajo mínimo</span>
+                              )}
+                            </span>
+                          </td>
+                          <td data-label="Estado">
+                            <Insignia
+                              entidad="uniforme"
+                              estado={estadoInsigniaUniforme(uniforme)}
+                            />
+                          </td>
+                          <td data-label="Acciones">
+                            <MenuAcciones uniforme={uniforme} alElegir={elegirAccion} />
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -540,13 +677,16 @@ export function InventarioUniformes() {
             </>
           )}
 
-          <Alerta tono="info" titulo="Reglas del inventario">
-            <p>
-              Cantidades y precios no admiten valores negativos. La referencia es única y la
-              combinación de tipo, talla y proveedor también. Las referencias con movimientos no se
-              eliminan físicamente: se desactivan y conservan su historial.
-            </p>
-          </Alerta>
+          <details className="app-detalles">
+            <summary>Reglas del inventario</summary>
+            <div className="app-detalles__contenido">
+              <p>
+                Cantidades y precios no admiten valores negativos. La referencia es única y la
+                combinación de tipo, talla y proveedor también. Las referencias con movimientos no
+                se eliminan físicamente: se desactivan y conservan su historial.
+              </p>
+            </div>
+          </details>
         </>
       )}
 
@@ -555,15 +695,14 @@ export function InventarioUniformes() {
           uniforme={dialogo.uniforme}
           alCerrar={cerrar}
           alGuardar={(actualizado) =>
-            recargar(`Se ajustó el stock de ${actualizado.referencia}; disponible: ${actualizado.cantidadDisponible}.`)
+            recargar(
+              `Se ajustó el stock de ${actualizado.referencia}; disponible: ${actualizado.cantidadDisponible}.`,
+            )
           }
         />
       )}
       {dialogo?.tipo === 'movimientos' && (
-        <DialogoMovimientos
-          uniforme={dialogo.uniforme}
-          alCerrar={cerrar}
-        />
+        <DialogoMovimientos uniforme={dialogo.uniforme} alCerrar={cerrar} />
       )}
 
       {dialogo?.tipo === 'crear-uniforme' && (
@@ -630,7 +769,7 @@ export function InventarioUniformes() {
   )
 }
 
-/** Acciones por fila (IconButton + Menu). Una referencia inactiva solo se consulta o reactiva. */
+/** Acciones por fila: botón que abre un desplegable con las acciones disponibles. */
 function MenuAcciones({
   uniforme,
   alElegir,
@@ -640,14 +779,20 @@ function MenuAcciones({
 }) {
   const [abierto, setAbierto] = useState(false)
   const contenedor = useRef<HTMLSpanElement>(null)
+  const disparador = useRef<HTMLButtonElement>(null)
+  const primerItem = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!abierto) return
+    primerItem.current?.focus()
     const cerrarFuera = (evento: MouseEvent) => {
       if (!contenedor.current?.contains(evento.target as Node)) setAbierto(false)
     }
     const cerrarConEscape = (evento: KeyboardEvent) => {
-      if (evento.key === 'Escape') setAbierto(false)
+      if (evento.key !== 'Escape') return
+      evento.preventDefault()
+      setAbierto(false)
+      disparador.current?.focus()
     }
     document.addEventListener('mousedown', cerrarFuera)
     document.addEventListener('keydown', cerrarConEscape)
@@ -668,24 +813,33 @@ function MenuAcciones({
   const idMenu = `acciones-uniforme-${uniforme.id}`
 
   return (
-    <span className="app-row-menu" ref={contenedor}>
+    <span
+      className="app-row-menu"
+      ref={contenedor}
+      onBlur={(evento) => {
+        const siguiente = evento.relatedTarget as Node | null
+        if (!contenedor.current?.contains(siguiente) || siguiente === disparador.current) {
+          setAbierto(false)
+        }
+      }}
+    >
       <button
+        ref={disparador}
         className="vl-icon-button"
         type="button"
         aria-label={`Acciones de la referencia ${uniforme.referencia}`}
-        aria-haspopup="menu"
         aria-expanded={abierto}
         aria-controls={idMenu}
         onClick={() => setAbierto((valor) => !valor)}
       >
         <Icono nombre="mas" />
       </button>
-      <div id={idMenu} className="vl-menu__list app-menu" role="menu" hidden={!abierto}>
-        {acciones.map((accion) => (
+      <div id={idMenu} className="vl-menu__list app-menu" hidden={!abierto}>
+        {acciones.map((accion, indice) => (
           <button
             key={accion.id}
+            ref={indice === 0 ? primerItem : undefined}
             className="vl-button vl-button--ghost vl-button--sm"
-            role="menuitem"
             type="button"
             onClick={() => {
               setAbierto(false)
